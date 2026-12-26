@@ -1355,6 +1355,19 @@ body.room-deer .gift[data-room="cat"]{display:none}
     tabDeer.setAttribute('aria-selected', isDeer ? 'true' : 'false');
     bgCat.setAttribute('aria-hidden', isDeer ? 'true' : 'false');
     bgDeer.setAttribute('aria-hidden', isDeer ? 'false' : 'true');
+    var listenLink = document.querySelector('a.listen');
+    if(listenLink){
+      var listenSpan = listenLink.querySelector('span');
+      if(isDeer){
+        listenLink.setAttribute('href', 'https://youtu.be/gldqSQW1beU');
+        listenLink.setAttribute('aria-label', 'YouTube 4편 새벽 숲 아기 사슴 30분 고화질 영상 바로 듣기');
+        if(listenSpan) listenSpan.textContent = '4편 새벽 숲·아기 사슴 · 30분 고화질 바로 듣기';
+      } else {
+        listenLink.setAttribute('href', 'https://youtu.be/G9CnmqlK988');
+        listenLink.setAttribute('aria-label', 'YouTube 5편 치즈 고양이 30분 고화질 영상 바로 듣기');
+        if(listenSpan) listenSpan.textContent = '5편 치즈 고양이 · 30분 고화질 바로 듣기';
+      }
+    }
   }
 
   function renderNight(){
