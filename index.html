@@ -1,0 +1,2263 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120b07">
+<title>na9dang 펫룸</title>
+<style>
+/*
+  own-look — three things this page could be, no two alike:
+  1. A frosted cabin window at midnight: cold blue-white glass, breath fog, pale light on snow.
+  2. An open hearth door in a dark room: embers and amber light on charred umber wood.
+  3. A paper lantern drifting on a night pond: warm gold floating on ink-blue water.
+  This page is (2): the screen is the hearth. The pet room glows at the top like a lit diorama,
+  and the controls rest below on fire-warmed umber wood — cream text, ember-amber buttons,
+  pill tabs like smooth stones by the fire. Ground: charred umber #120b07.
+  In the deer room the ember amber turns leaf-gold for the dawn forest on the same dark ground.
+*/
+:root{
+  --ink:#fff3e0;
+  --ink-soft:#e0c6a6;
+  --ink-dim:#cdb08d;
+  --ground:#120b07;
+  --panel:#1c120b;
+  --line:rgba(255,205,140,.22);
+  --line-strong:rgba(255,205,140,.34);
+  --accent:#f6b565;
+  --accent-ink:#2a1707;
+  --accent-soft:rgba(246,181,101,.16);
+  --heart:#ff9f8a;
+  --sheet-edge:rgba(255,190,110,.16);
+  --btn-top:#36230f;
+  --btn-bottom:#2a1a0d;
+  --card:#22150c;
+}
+body.room-deer{
+  --accent:#d5e187;
+  --accent-ink:#1e2609;
+  --accent-soft:rgba(213,225,135,.16);
+  --sheet-edge:rgba(214,230,150,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--ground);
+  color:var(--ink);
+  font-family:Pretendard,system-ui,-apple-system,sans-serif;
+  font-variant-numeric:tabular-nums;
+  word-break:keep-all;
+  overflow-wrap:break-word;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit}
+h1.sr-only{
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0;
+}
+a{color:inherit}
+
+/* ---------- app frame ---------- */
+.app{
+  position:relative;
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  background:var(--ground);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+}
+
+/* ---------- room stage (the lit diorama) ---------- */
+.stage{
+  position:relative;
+  flex:1 1 auto;
+  min-height:340px;
+  min-height:clamp(340px,48dvh,600px);
+  overflow:hidden;
+  background:#0d0805;
+  isolation:isolate;
+  cursor:pointer;
+  -webkit-user-select:none;
+  user-select:none;
+  touch-action:manipulation;
+  outline:none;
+}
+.room-bg{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  object-position:50% 86%;
+  opacity:0;
+  transition:opacity .55s ease, filter .45s ease, transform 1.05s cubic-bezier(.22,.8,.24,1);
+  transform-origin:50% 62%;
+  transform:scale(var(--scene-zoom,1));
+  pointer-events:none;
+  -webkit-user-drag:none;
+}
+#bgDeer{object-position:50% 68%}
+body.room-cat #bgCat,
+body.room-deer #bgDeer{opacity:1}
+/* moving loop video sits above the still fallback photos; hidden until its first frame is ready */
+#bgVideo{
+  z-index:1;
+  opacity:0;
+  transition:opacity .5s ease, filter .45s ease, transform 1.05s cubic-bezier(.22,.8,.24,1);
+}
+#bgVideo.is-ready{opacity:1}
+body.room-cat #bgVideo{object-position:50% 86%}
+body.room-deer #bgVideo{object-position:50% 68%}
+/* AI reaction clips — play once over the room loop on a gift tap (cat: 우유·담요·간식·장작 / deer: 사과·꽃·나비·반짝), then fade back to the loop */
+.react-video{
+  z-index:1;
+  opacity:0;
+  pointer-events:none;
+  object-position:50% 86%;
+  transition:opacity .38s ease, filter .45s ease;
+}
+body.room-deer .react-video{object-position:50% 68%}
+.react-video.is-on{opacity:1}
+
+.scrim-top{
+  position:absolute;left:0;right:0;top:0;height:42%;
+  background:linear-gradient(180deg,rgba(9,5,3,.9) 0%,rgba(9,5,3,.66) 46%,rgba(9,5,3,0) 100%);
+  pointer-events:none;z-index:2;
+}
+.scrim-bottom{
+  position:absolute;left:0;right:0;bottom:0;height:48%;
+  background:linear-gradient(0deg,rgba(9,5,3,.9) 0%,rgba(9,5,3,.74) 30%,rgba(9,5,3,.32) 66%,rgba(9,5,3,0) 100%);
+  pointer-events:none;z-index:2;
+}
+.veil{
+  position:absolute;inset:0;z-index:3;
+  background:#050302;opacity:0;
+  transition:opacity .45s ease;
+  pointer-events:none;
+}
+body.night .veil{opacity:.46}
+body.night .room-bg{filter:brightness(.62) saturate(.86)}
+body.night .scrim-top{background:linear-gradient(180deg,rgba(5,3,2,.92) 0%,rgba(5,3,2,.7) 46%,rgba(5,3,2,0) 100%)}
+
+/* top: room tabs + corner controls */
+.stage-top{
+  position:absolute;left:0;right:0;top:0;z-index:4;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0;
+  display:grid;gap:9px;
+}
+.room-top{display:flex;flex-direction:column;gap:5px;min-width:0}
+.room-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.room-tab{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:54px;padding:6px 8px;
+  border-radius:18px;
+  border:1px solid rgba(255,225,180,.26);
+  background:rgba(18,11,7,.8);
+  color:#ffe9cd;
+  font-family:Jua,Pretendard,sans-serif;
+  cursor:pointer;
+  transition:background .2s ease,transform .12s ease,border-color .2s ease,color .2s ease;
+}
+.room-tab:active{transform:scale(.97)}
+.rt-emoji{font-size:22px;line-height:1}
+.rt-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.12;text-align:left;min-width:0}
+.rt-main{font-size:15px;letter-spacing:-.01em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rt-sub{font-family:Pretendard,sans-serif;font-weight:600;font-size:11.5px;margin-top:3px;color:#e3c7a6}
+.room-tab.is-on{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:var(--accent-ink);
+  box-shadow:0 8px 22px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.1);
+}
+.room-tab.is-on .rt-sub{color:var(--accent-ink)}
+.room-title{
+  margin:0;padding:0 2px;text-align:left;flex:1 1 auto;min-width:0;
+  font-family:Jua,Pretendard,sans-serif;font-size:15.5px;line-height:1.25;letter-spacing:.01em;
+  color:#fff3e0;text-shadow:0 2px 8px rgba(0,0,0,.65);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.room-title .rt-ico{font-size:15px;margin-right:3px}
+.room-title b{font-weight:400;color:var(--accent)}
+.room-title .rt-name{display:inline-block;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.grade-line{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.grade-line .grade-track{flex:1 1 60px;min-width:40px;margin-top:0}
+.grade-total{flex:none;font-size:11.5px;font-weight:600;color:#ffe3c0;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.grade-total b{font-family:Jua,sans-serif;font-weight:400;font-size:13px;color:var(--accent);margin-left:1px}
+.grade-next{flex:none;font-size:11px;font-weight:600;color:#ffe9cc;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.grade-next.is-max{color:#ffe08a}
+
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.bar-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.pill-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  min-height:44px;padding:0 12px;
+  border-radius:999px;
+  background:rgba(18,11,7,.82);
+  border:1px solid rgba(255,225,180,.26);
+  color:#ffe9cd;
+  font-size:13px;font-weight:600;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .2s ease,transform .12s ease,border-color .2s ease,color .2s ease;
+}
+.pill-btn:active{transform:scale(.96)}
+.pill-ico{font-size:16px;line-height:1}
+.pill-btn[aria-pressed="true"]{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:var(--accent-ink);
+}
+.sound-btn{
+  border-color:rgba(255,205,140,.55);
+  font-size:13.5px;
+}
+.sound-btn[aria-pressed="false"]{
+  background:rgba(34,21,10,.88);
+  border-color:var(--accent);
+  color:#fff3e0;
+  box-shadow:0 0 0 1px rgba(246,181,101,.25), 0 0 14px rgba(246,181,101,.18);
+}
+.name-btn b{
+  font-family:Jua,sans-serif;font-weight:400;font-size:14.5px;
+  border-bottom:1.5px dotted currentColor;line-height:1.1;
+  max-width:4.6em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.name-btn .pencil{font-size:11px;line-height:1}
+
+.gift-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  min-height:44px;padding:0 13px;margin-left:auto;
+  border-radius:999px;
+  background:rgba(18,11,7,.82);
+  border:1px solid rgba(255,225,180,.26);
+  color:#ffe9cd;
+  font-size:13px;font-weight:600;
+  white-space:nowrap;
+}
+.gb-dot{opacity:.6;font-weight:400}
+.gb-heart{color:var(--heart);font-size:15px;line-height:1}
+.gift-badge b{font-family:Jua,sans-serif;font-weight:400;font-size:16px;color:#fff8ec;line-height:1}
+.gift-badge.is-pop{animation:badgepop .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes badgepop{
+  0%{transform:scale(1)}
+  40%{transform:scale(1.14)}
+  100%{transform:scale(1)}
+}
+
+/* speech bubble + hint */
+.bubble{
+  position:absolute;left:50%;bottom:104px;z-index:4;
+  transform:translate(-50%,8px) scale(.9);
+  transform-origin:50% 100%;
+  max-width:min(86%,330px);
+  margin:0;padding:10px 17px 11px;
+  border-radius:20px;
+  background:#fff3dd;color:#3a2210;
+  font-family:Jua,Pretendard,sans-serif;font-size:16.5px;line-height:1.32;
+  text-align:center;
+  box-shadow:0 10px 26px rgba(0,0,0,.42);
+  opacity:0;pointer-events:none;
+  transition:opacity .2s ease,transform .3s cubic-bezier(.2,1.5,.4,1);
+}
+.bubble::after{
+  content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;
+  border:8px solid transparent;border-top-color:#fff3dd;border-bottom:0;
+}
+.bubble.is-on{opacity:1;transform:translate(-50%,0) scale(1)}
+.bubble.is-full{box-shadow:0 0 0 2.5px var(--accent),0 10px 26px rgba(0,0,0,.42)}
+
+.tap-hint{
+  position:absolute;left:50%;bottom:106px;z-index:4;
+  transform:translateX(-50%);
+  padding:7px 15px;border-radius:999px;
+  background:rgba(16,10,6,.82);
+  border:1px dashed rgba(255,228,186,.42);
+  color:#ffe9cb;font-size:12.5px;font-weight:600;white-space:nowrap;
+  pointer-events:none;
+  transition:opacity .25s ease;
+}
+.stage.has-bubble .tap-hint{opacity:0}
+
+/* dawn-forest butterflies (deer room only) */
+.bugs{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .5s ease, transform 1.05s cubic-bezier(.22,.8,.24,1);transform-origin:50% 62%;transform:scale(var(--scene-zoom,1))}
+body.room-deer .bugs{opacity:1}
+.bf{
+  position:absolute;display:block;width:22px;height:22px;color:#fff0c9;
+  filter:drop-shadow(0 0 6px rgba(255,236,180,.7));
+  animation:drift 13s ease-in-out infinite;
+}
+.bf svg{width:100%;height:100%;display:block;transform-origin:50% 50%;animation:flap 1.05s ease-in-out infinite}
+.bf1{left:23%;top:31%}
+.bf2{left:63%;top:26%;width:16px;height:16px;animation-duration:16s;animation-delay:-4s}
+.bf2 svg{animation-duration:.9s;animation-delay:-.3s}
+.bf3{left:45%;top:41%;width:13px;height:13px;color:#ffe7ad;animation-duration:11s;animation-delay:-7s}
+.bf3 svg{animation-duration:1.15s;animation-delay:-.6s}
+@keyframes drift{
+  0%{transform:translate(0,0) rotate(-10deg)}
+  20%{transform:translate(16px,-12px) rotate(8deg)}
+  45%{transform:translate(32px,2px) rotate(-6deg)}
+  70%{transform:translate(14px,14px) rotate(10deg)}
+  100%{transform:translate(0,0) rotate(-10deg)}
+}
+@keyframes flap{
+  0%,100%{transform:scaleX(1) rotate(-4deg)}
+  50%{transform:scaleX(.5) rotate(4deg)}
+}
+
+/* happiness gauge */
+.happy{
+  position:absolute;left:14px;right:14px;bottom:34px;z-index:4;
+  padding:8px 13px 10px;
+  border-radius:15px;
+  background:rgba(16,10,6,.8);
+  border:1px solid rgba(255,205,140,.24);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+.happy-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.happy-label{font-family:Jua,sans-serif;font-size:13.5px;color:#ffe9cc;letter-spacing:.02em;flex:none}
+.happy.is-full .happy-label::after{content:" ♥";color:var(--heart)}
+.happy-lv{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:22px;padding:2px 9px 3px;border-radius:999px;
+  margin-left:auto;
+  background:var(--accent-soft);border:1px solid var(--line);
+  font-family:Jua,Pretendard,sans-serif;font-size:12.5px;line-height:1.1;letter-spacing:.01em;
+  color:#ffe9cc;white-space:nowrap;
+}
+.happy-lv.is-max{
+  background:linear-gradient(90deg,#ffd27a,#ff9f8a);
+  border-color:#ffe3a8;color:#3a1c08;
+  box-shadow:0 0 14px rgba(255,190,110,.35);
+}
+.happy-lv.is-up{animation:lvpop .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes lvpop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
+.happy-val{font-size:13.5px;font-weight:700;color:var(--accent);flex:none}
+.happy-track{margin-top:5px;height:10px;border-radius:999px;background:rgba(255,225,180,.18);overflow:hidden}
+.happy-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:linear-gradient(90deg,#d9813a,var(--accent));
+  transition:width .55s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 0 12px var(--accent-soft);
+}
+.happy.is-full .happy-fill{background:linear-gradient(90deg,var(--accent),#fff6cf)}
+.happy.is-pulse{animation:gaugepulse .5s ease}
+@keyframes gaugepulse{
+  0%{transform:scale(1)}
+  35%{transform:scale(1.025)}
+  100%{transform:scale(1)}
+}
+
+/* long-term care grade (built from the existing petroom_total_hearts, never reset) */
+.grade-badge{
+  display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:2px 9px 3px;border-radius:999px;
+  background:linear-gradient(90deg,#8a5a1c,#c98a34);border:1px solid #ffd9a0;
+  font-family:Jua,Pretendard,sans-serif;font-size:12.5px;line-height:1.1;color:#fff7e6;white-space:nowrap;
+  box-shadow:0 0 10px rgba(255,190,110,.22);
+}
+.grade-badge[data-tier="2"]{background:linear-gradient(90deg,#b0641f,#e0a13f);border-color:#ffe2ae}
+.grade-badge[data-tier="3"]{background:linear-gradient(90deg,#c98a2b,#f6c85f);color:#3a1c08;border-color:#fff0c8}
+.grade-badge[data-tier="4"]{background:linear-gradient(90deg,#ffd27a,#ff9f8a 58%,#d5e187);color:#3a1c08;border-color:#fff3c8;box-shadow:0 0 16px rgba(255,200,120,.45)}
+.grade-badge.is-up{animation:lvpop .55s cubic-bezier(.2,1.6,.4,1)}
+.grade-track{height:6px;border-radius:999px;background:rgba(255,225,180,.16);overflow:hidden}
+.grade-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#d99a3a,#ffd98a);transition:width .55s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 10px rgba(255,210,120,.35)}
+.grade-toast{
+  position:absolute;left:50%;top:46%;z-index:6;
+  transform:translate(-50%,-50%) scale(.82);
+  max-width:90%;margin:0;padding:11px 20px 12px;border-radius:999px;
+  background:linear-gradient(90deg,#ffd27a,#ffb36b 55%,#ffe7a8);
+  border:1.5px solid #fff3c8;color:#3a1c08;
+  font-family:Jua,Pretendard,sans-serif;font-size:18px;line-height:1.2;text-align:center;white-space:nowrap;
+  box-shadow:0 10px 30px rgba(0,0,0,.45), 0 0 26px rgba(255,200,110,.55);
+  opacity:0;pointer-events:none;
+  transition:opacity .28s ease, transform .38s cubic-bezier(.2,1.5,.4,1);
+}
+.grade-toast.is-on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.grade-toast::before,.grade-toast::after{
+  content:"✦";position:absolute;top:-13px;font-size:15px;color:#ffe9a8;
+  text-shadow:0 0 10px rgba(255,220,140,.9);animation:toastStar 1.1s ease-in-out infinite alternate;
+}
+.grade-toast::before{left:12px}
+.grade-toast::after{right:12px;top:auto;bottom:-15px;animation-delay:.25s}
+@keyframes toastStar{0%{transform:scale(.6) rotate(-20deg);opacity:.5}100%{transform:scale(1.15) rotate(20deg);opacity:1}}
+
+/* ---------- 4.5s item scene reactions (zero-cost CSS/SVG) ---------- */
+.stage{--scene-zoom:1}
+.stage.scene-milk{--scene-zoom:1.04}
+.glow{
+  position:absolute;inset:0;z-index:3;pointer-events:none;
+  opacity:0;transition:opacity .85s ease;
+  mix-blend-mode:screen;
+  background:radial-gradient(58% 46% at var(--gx,50%) var(--gy,62%), var(--glow1,rgba(255,190,100,.34)) 0%, var(--glow2,rgba(255,150,60,.12)) 48%, rgba(255,150,60,0) 76%);
+}
+.stage.scene-milk .glow{opacity:1;--glow1:rgba(255,238,198,.4);--glow2:rgba(255,220,160,.14)}
+.stage.scene-blanket .glow{opacity:1;background:radial-gradient(96% 80% at 50% 62%, rgba(255,186,98,.42) 0%, rgba(255,152,62,.18) 52%, rgba(255,140,50,0) 80%)}
+.stage.scene-treat .glow{opacity:1;--glow1:rgba(255,216,148,.36);--glow2:rgba(255,190,110,.12)}
+.stage.scene-fire .glow{opacity:1;background:radial-gradient(74% 60% at var(--gx,86%) var(--gy,44%), rgba(255,200,94,.62) 0%, rgba(255,138,44,.26) 44%, rgba(255,120,30,0) 78%), radial-gradient(125% 100% at 72% 58%, rgba(255,150,60,.26) 0%, rgba(255,140,50,0) 70%)}
+.stage.scene-apple .glow{opacity:1;--glow1:rgba(255,128,118,.4);--glow2:rgba(255,100,96,.14)}
+.stage.scene-flower .glow{opacity:1;background:radial-gradient(92% 74% at 50% 44%, rgba(255,198,222,.34) 0%, rgba(255,172,202,.12) 52%, rgba(255,170,200,0) 78%)}
+.stage.scene-dew .glow{opacity:1;--glow1:rgba(162,228,255,.36);--glow2:rgba(130,214,255,.14)}
+.stage.scene-sparkle .glow{opacity:1;background:radial-gradient(94% 72% at 50% 46%, rgba(255,226,136,.38) 0%, rgba(255,206,92,.14) 52%, rgba(255,200,80,0) 78%)}
+.stage.scene-fire .room-bg{filter:brightness(1.1) saturate(1.12)}
+body.night .stage.scene-fire .room-bg{filter:brightness(.8) saturate(1.06)}
+
+.scene{
+  position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;
+  transform:scale(var(--scene-zoom,1));transform-origin:50% 62%;
+  transition:transform 1.05s cubic-bezier(.22,.8,.24,1);
+}
+.scn{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .6s ease, visibility 0s linear .6s}
+.scn.is-on{opacity:1;visibility:visible;transition:opacity .4s ease, visibility 0s}
+.scn:not(.is-on) *{animation-play-state:paused}
+.anchor{position:absolute;left:50%;top:60%;width:0;height:0}
+.prop{
+  position:absolute;left:0;top:0;
+  transform:translate(-50%,-50%) scale(.82);opacity:0;
+  transition:transform .7s cubic-bezier(.2,1.4,.4,1), opacity .45s ease;
+}
+.scn.is-on .prop{transform:translate(-50%,-50%) scale(1);opacity:1}
+
+/* milk: bowl + rising steam */
+.milk-bowl{display:block;width:calc(var(--sw,390px) * .225);max-width:106px;height:auto;filter:drop-shadow(0 6px 10px rgba(8,4,2,.42));animation:milkBob 2.6s ease-in-out infinite}
+@keyframes milkBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+.steam path{fill:none;stroke:#fff8ec;stroke-width:2.9;stroke-linecap:round;opacity:0;transform-box:fill-box;transform-origin:50% 100%;animation:steamRise 2.2s ease-in-out infinite}
+.steam .st2{animation-delay:.4s}
+.steam .st3{animation-delay:.85s}
+@keyframes steamRise{0%{opacity:0;transform:translateY(5px) scaleY(.8)} 22%{opacity:.88} 62%{opacity:.5} 100%{opacity:0;transform:translateY(-13px) scaleY(1.18)}}
+
+/* blanket: plaid drape over the cat */
+.prop.blanket-prop{transform:translate(-50%,-42%) scale(.9) rotate(-2.5deg)}
+.scn.is-on .prop.blanket-prop{transform:translate(-50%,-50%) scale(1) rotate(-2deg)}
+.blanket-drape{display:block;width:calc(var(--sw,390px) * .41);max-width:240px;height:auto;filter:drop-shadow(0 10px 16px rgba(10,5,2,.45))}
+.scn.is-on .blanket-drape{animation:blanketSettle 1.15s cubic-bezier(.2,.9,.3,1)}
+@keyframes blanketSettle{0%{transform:translateY(-18px) scale(.95)} 62%{transform:translateY(3px) scale(1.015)} 100%{transform:translateY(0) scale(1)}}
+
+/* treat: fish plate + sparkles + happy bounce */
+.treat-plate{display:block;width:calc(var(--sw,390px) * .26);max-width:118px;height:auto;filter:drop-shadow(0 6px 10px rgba(8,4,2,.42))}
+.scn.is-on .treat-plate{animation:treatNod 1.25s ease-in-out infinite}
+@keyframes treatNod{0%,100%{transform:rotate(-2.5deg) translateY(0)}50%{transform:rotate(2.5deg) translateY(-3px)}}
+.twinkle{
+  position:absolute;left:calc(var(--sw,390px) * var(--sx,0));top:calc(var(--sw,390px) * var(--sy,0));
+  width:calc(var(--sw,390px) * var(--sz,.05));height:calc(var(--sw,390px) * var(--sz,.05));
+  color:var(--tc,#ffe6a0);filter:drop-shadow(0 0 6px rgba(255,220,140,.9));
+  opacity:0;animation:twinkle var(--d,1.5s) ease-in-out infinite;animation-delay:var(--dl,0s);
+}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.35) rotate(0deg)} 50%{opacity:1;transform:scale(1.15) rotate(45deg)}}
+.stage.scene-treat .room-bg,
+.stage.scene-treat .bugs,
+.stage.scene-treat .scene{animation:sceneBounce .56s cubic-bezier(.3,1.5,.5,1) .05s 2}
+@keyframes sceneBounce{0%{transform:scale(var(--scene-zoom,1)) translateY(0)} 30%{transform:scale(calc(var(--scene-zoom,1) + .035)) translateY(-1.2%)} 60%{transform:scale(var(--scene-zoom,1)) translateY(0)} 80%{transform:scale(calc(var(--scene-zoom,1) + .025)) translateY(-.8%)} 100%{transform:scale(var(--scene-zoom,1)) translateY(0)}}
+
+/* firewood: golden flicker + rising embers */
+.fire-prop{width:0;height:0}
+.fire-core,.fire-halo{position:absolute;left:0;top:0;border-radius:50%;mix-blend-mode:screen;pointer-events:none}
+.fire-core{width:calc(var(--sw,390px) * .6);height:calc(var(--sw,390px) * .52);transform:translate(-50%,-50%);background:radial-gradient(closest-side, rgba(255,232,154,.95) 0%, rgba(255,172,66,.62) 42%, rgba(255,120,30,.2) 68%, rgba(255,120,30,0) 80%);animation:flicker 1.05s ease-in-out infinite alternate}
+.fire-halo{width:calc(var(--sw,390px) * 1.4);height:calc(var(--sw,390px) * 1.1);transform:translate(-50%,-50%);background:radial-gradient(closest-side, rgba(255,178,78,.55) 0%, rgba(255,140,50,.24) 48%, rgba(255,130,40,0) 76%);animation:haloBreath 1.9s ease-in-out infinite alternate}
+@keyframes flicker{0%{opacity:.8;transform:translate(-50%,-50%) scale(.97)} 50%{opacity:1;transform:translate(-50%,-47%) scale(1.06)} 100%{opacity:.86;transform:translate(-50%,-50%) scale(1.01)}}
+@keyframes haloBreath{0%{opacity:.72} 100%{opacity:1}}
+.ember{
+  position:absolute;left:calc(var(--sw,390px) * var(--ox,0));top:calc(var(--sw,390px) * var(--oy,0));
+  width:calc(var(--sw,390px) * var(--es,.014));height:calc(var(--sw,390px) * var(--es,.014));
+  min-width:4px;min-height:4px;border-radius:50%;
+  background:radial-gradient(circle,#fff4c2 0%,#ffb54d 55%,rgba(255,120,30,0) 100%);
+  box-shadow:0 0 8px 2px rgba(255,170,70,.75);
+  opacity:0;animation:emberRise var(--d,2.2s) ease-out infinite;animation-delay:var(--dl,0s);
+}
+@keyframes emberRise{0%{opacity:0;transform:translate(0,0) scale(.5)} 10%{opacity:1} 65%{opacity:.9} 100%{opacity:0;transform:translate(calc(var(--sw,390px) * var(--ex,0)), calc(var(--sw,390px) * var(--ey,-.34))) scale(.3)}}
+
+/* deer room: apple glow, drifting petals, dewy sparkles, golden firefly wave */
+.apple-halo{
+  position:absolute;left:50%;top:50%;width:calc(var(--sw,390px) * .46);height:calc(var(--sw,390px) * .46);
+  transform:translate(-50%,-50%);border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(closest-side, rgba(255,122,112,.55) 0%, rgba(255,110,100,.2) 52%, rgba(255,110,100,0) 76%);
+  animation:haloPulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes haloPulse{0%{opacity:.72;transform:translate(-50%,-50%) scale(.92)} 100%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+.apple-fruit{display:block;position:relative;width:calc(var(--sw,390px) * .18);max-width:86px;height:auto;filter:drop-shadow(0 6px 10px rgba(8,4,2,.45))}
+.scn.is-on .apple-fruit{animation:appleBob 1.7s ease-in-out infinite}
+@keyframes appleBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+.petals,.fireflies{position:absolute;inset:0;overflow:hidden}
+.petal{
+  position:absolute;left:var(--x,8%);top:-14%;
+  width:calc(var(--sw,390px) * var(--sz,.045));height:calc(var(--sw,390px) * var(--sz,.045));
+  color:var(--pc,#ffc6d8);filter:drop-shadow(0 2px 4px rgba(60,20,30,.35));
+  opacity:0;animation:petalDrift var(--d,3.8s) linear infinite;animation-delay:var(--dl,0s);
+}
+@keyframes petalDrift{
+  0%{opacity:0;transform:translate3d(0,-10px,0) rotate(0deg) scale(.8)}
+  10%{opacity:1}
+  80%{opacity:.9}
+  100%{opacity:0;transform:translate3d(calc(var(--sw,390px) * var(--fx,.16)), calc(var(--sh,480px) * var(--fy,1.05)), 0) rotate(var(--rot,260deg)) scale(1)}
+}
+.dew-prop{width:0;height:0}
+.ripple{
+  position:absolute;left:calc(var(--sw,390px) * var(--ox,0));top:calc(var(--sw,390px) * var(--oy,0));
+  width:calc(var(--sw,390px) * .2);height:calc(var(--sw,390px) * .05);
+  margin-left:calc(var(--sw,390px) * -.1);margin-top:calc(var(--sw,390px) * -.025);
+  border:2px solid rgba(206,242,255,.85);border-radius:50%;opacity:0;
+  animation:rippleOut var(--d,1.9s) ease-out infinite;animation-delay:var(--dl,0s);
+}
+@keyframes rippleOut{0%{opacity:.9;transform:scale(.3)} 100%{opacity:0;transform:scale(1.7)}}
+.dewdrop{
+  position:absolute;left:calc(var(--sw,390px) * var(--ox,0));top:calc(var(--sw,390px) * var(--oy,0));
+  width:calc(var(--sw,390px) * var(--sz,.055));height:calc(var(--sw,390px) * var(--sz,.055));
+  color:#c9f0ff;filter:drop-shadow(0 0 7px rgba(150,225,255,.95));
+  opacity:0;animation:dewSparkle var(--d,1.7s) ease-in-out infinite;animation-delay:var(--dl,0s);
+}
+@keyframes dewSparkle{0%,100%{opacity:0;transform:translateY(6px) scale(.55) rotate(-8deg)} 45%{opacity:1;transform:translateY(-10px) scale(1.08) rotate(4deg)} 70%{opacity:.75}}
+.ff{
+  position:absolute;left:var(--x,-4%);top:var(--y,40%);
+  width:calc(var(--sw,390px) * var(--sz,.022));height:calc(var(--sw,390px) * var(--sz,.022));
+  border-radius:50%;
+  background:radial-gradient(circle,#fff9d6 0%,#ffd76a 45%,rgba(255,200,80,.2) 70%,rgba(255,200,80,0) 78%);
+  box-shadow:0 0 10px 2px rgba(255,214,110,.7);
+  opacity:0;animation:ffWave var(--d,4s) ease-in-out infinite;animation-delay:var(--dl,0s);
+}
+.ff.star{border-radius:0;background:none;box-shadow:none;color:#ffe9a0;filter:drop-shadow(0 0 6px rgba(255,220,130,.95))}
+@keyframes ffWave{
+  0%{opacity:0;transform:translate3d(0,0,0) scale(.5)}
+  12%{opacity:1}
+  50%{transform:translate3d(calc(var(--sw,390px) * .5), calc(var(--sw,390px) * var(--bob,-.06)), 0) scale(1.1)}
+  85%{opacity:.9}
+  100%{opacity:0;transform:translate3d(calc(var(--sw,390px) * 1), 0, 0) scale(.5)}
+}
+
+/* ---------- sheet (fire-warmed wood shelf) ---------- */
+.sheet{
+  position:relative;z-index:5;flex:0 0 auto;
+  margin-top:-20px;
+  padding:18px 14px calc(20px + env(safe-area-inset-bottom,0px));
+  border-radius:26px 26px 0 0;
+  background:linear-gradient(180deg,#21150d 0%,#180f09 26%,#120b07 100%);
+  border-top:1px solid var(--sheet-edge);
+  box-shadow:0 -16px 40px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;gap:12px;
+}
+.gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gift{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:90px;padding:9px 3px 8px;
+  border-radius:18px;
+  border:1px solid rgba(255,205,140,.24);
+  background:linear-gradient(180deg,var(--btn-top) 0%,var(--btn-bottom) 100%);
+  color:var(--ink);
+  cursor:pointer;
+  box-shadow:0 4px 0 #140c07,0 8px 18px rgba(0,0,0,.32);
+  transition:transform .1s ease,box-shadow .1s ease,filter .15s ease;
+  touch-action:manipulation;
+}
+.gift:active{transform:translateY(3px);box-shadow:0 1px 0 #140c07,0 3px 8px rgba(0,0,0,.3)}
+.gift>*{pointer-events:none}
+.g-emoji{font-size:27px;line-height:1.06}
+.g-label{font-family:Jua,Pretendard,sans-serif;font-size:16px;letter-spacing:-.01em;line-height:1.15}
+.g-count{display:inline-flex;align-items:center;justify-content:center;min-height:17px;font-size:12.5px;font-weight:700;color:var(--accent);line-height:1.15}
+.g-num{display:inline-block}
+.gift.is-pop{box-shadow:0 4px 0 #140c07, inset 0 0 0 2px var(--accent), 0 10px 24px rgba(0,0,0,.4)}
+.gift.is-pop .g-num{animation:numpop .4s cubic-bezier(.2,1.7,.4,1)}
+@keyframes numpop{
+  0%{transform:scale(1)}
+  35%{transform:scale(1.75);color:#fff}
+  100%{transform:scale(1)}
+}
+body.room-cat .gift[data-room="deer"],
+body.room-deer .gift[data-room="cat"]{display:none}
+
+.links{display:flex;flex-direction:column;gap:8px}
+.links-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 3px 0;flex-wrap:wrap}
+.links-title{
+  display:flex;align-items:center;gap:8px;flex:1;
+  margin:0;font-family:Jua,Pretendard,sans-serif;font-weight:400;
+  font-size:13.5px;letter-spacing:.02em;color:#e8caa4;white-space:nowrap;
+}
+.links-title::after{
+  content:"";flex:1;height:1px;min-width:10px;
+  background:linear-gradient(90deg,rgba(255,205,140,.3),rgba(255,205,140,0));
+}
+.total{font-size:12px;color:var(--ink-dim);white-space:nowrap}
+.total b{color:#ffe9cc;font-weight:700}
+
+.chan-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chan{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:56px;padding:5px 4px;
+  border-radius:16px;
+  background:var(--card);
+  border:1px solid rgba(255,205,140,.2);
+  color:#fff1dd;text-decoration:none;
+  transition:transform .1s ease,background .2s ease;
+  touch-action:manipulation;
+}
+.chan:active{transform:scale(.97);background:#2d1d11}
+.chan svg{width:20px;height:20px;display:block}
+.chan-name{font-family:Jua,sans-serif;font-size:13.5px;line-height:1.2}
+.chan-id{font-size:11px;font-weight:600;color:#e2c6a4;line-height:1.25;letter-spacing:.01em}
+
+.listen{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:52px;padding:8px 14px;
+  border-radius:16px;
+  background:var(--accent);
+  color:var(--accent-ink);
+  text-decoration:none;
+  font-family:Jua,Pretendard,sans-serif;font-size:15px;line-height:1.28;
+  text-align:center;
+  box-shadow:0 6px 18px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.1);
+  transition:transform .1s ease,filter .15s ease;
+  touch-action:manipulation;
+}
+.listen:active{transform:scale(.985);filter:brightness(.95)}
+.listen svg{width:20px;height:20px;flex:none}
+
+.ask{
+  display:flex;align-items:center;gap:8px;
+  min-height:48px;padding:7px 12px;
+  border-radius:16px;
+  border:1px dashed rgba(255,205,140,.4);
+  background:rgba(255,205,140,.05);
+  color:#ffe3bd;text-decoration:none;
+  font-size:13px;font-weight:600;line-height:1.35;
+  transition:background .2s ease,transform .1s ease;
+  touch-action:manipulation;
+}
+.ask svg{width:18px;height:18px;flex:none;color:var(--accent)}
+.ask:active{background:rgba(255,205,140,.13);transform:scale(.99)}
+
+/* ---------- name dialog ---------- */
+.modal{
+  position:fixed;inset:0;z-index:90;
+  display:grid;place-items:center;
+  padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));
+  background:rgba(6,4,2,.76);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+}
+.modal[hidden]{display:none}
+.modal-card{
+  width:min(100%,340px);
+  padding:20px 18px 16px;
+  border-radius:24px;
+  background:#26170e;
+  border:1px solid rgba(255,205,140,.32);
+  box-shadow:0 26px 70px rgba(0,0,0,.65);
+}
+.modal-title{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:21px;color:#fff1dd}
+.modal-sub{margin:6px 0 14px;font-size:13px;line-height:1.5;color:#e0c6a6}
+.modal input{
+  width:100%;min-height:52px;padding:0 14px;
+  border-radius:14px;border:1px solid rgba(255,205,140,.4);
+  background:#120b07;color:#fff3e0;
+  font-size:17px;font-weight:600;
+  outline:none;
+}
+.modal input::placeholder{color:#9d8468;font-weight:500}
+.modal input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.modal-btns{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;margin-top:14px}
+.btn-ghost,.btn-fill{min-height:50px;border-radius:14px;font-family:Jua,sans-serif;font-size:17px;cursor:pointer;border:0}
+.btn-ghost{background:transparent;border:1px solid rgba(255,205,140,.32);color:#ffe6c4}
+.btn-fill{background:var(--accent);color:var(--accent-ink)}
+.btn-ghost:active,.btn-fill:active{transform:scale(.98)}
+
+/* ---------- floating hearts & gift icons ---------- */
+.fx{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden}
+.fx-item{
+  position:absolute;left:0;top:0;
+  opacity:0;
+  will-change:transform,opacity;
+  animation:floatup var(--dur,2000ms) cubic-bezier(.22,.61,.36,1) forwards;
+  text-shadow:0 2px 10px rgba(0,0,0,.5);
+  line-height:1;
+}
+.fx-heart{text-shadow:0 0 10px rgba(255,159,138,.55),0 2px 8px rgba(0,0,0,.5)}
+.fx-item svg{display:block;width:1em;height:1em;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+@keyframes floatup{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}
+  14%{opacity:1;transform:translate(calc(-50% + var(--bx,0px)),calc(-50% + var(--by,0px))) scale(1.12)}
+  70%{opacity:.95}
+  100%{opacity:0;transform:translate(calc(-50% + var(--bx,0px) + var(--dx,0px)),calc(-50% + var(--by,0px) + var(--fy,-70vh))) scale(.82) rotate(var(--rot,0deg))}
+}
+
+/* ---------- wider windows ---------- */
+@media (min-width:600px) and (max-width:899px){
+  body{
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;min-height:100vh;
+    background:radial-gradient(900px 620px at 50% 30%,#22130b 0%,#0a0604 72%);
+  }
+  .app{
+    height:min(calc(100dvh - 40px),920px);
+    border-radius:30px;
+    border:1px solid rgba(255,205,140,.14);
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+}
+@media (min-width:900px){
+  body{
+    display:flex;align-items:center;justify-content:center;
+    padding:24px;min-height:100vh;
+    background:radial-gradient(1100px 720px at 50% 30%,#24140b 0%,#0c0705 60%,#070403 100%);
+  }
+  .app{
+    flex-direction:row;
+    max-width:1080px;
+    height:min(calc(100dvh - 48px),840px);
+    border-radius:30px;
+    overflow:hidden;
+    border:1px solid rgba(255,205,140,.14);
+    box-shadow:0 40px 100px rgba(0,0,0,.65);
+  }
+  .stage{flex:1 1 auto;min-height:0;height:100%}
+  .stage-top{padding:18px 18px 0;gap:11px}
+  .room-tab{min-height:58px}
+  .sheet{
+    flex:0 0 408px;width:408px;
+    margin-top:0;border-radius:0;
+    border-top:0;border-left:1px solid var(--sheet-edge);
+    padding:28px 24px 24px;
+    overflow-y:auto;
+    justify-content:flex-start;
+    gap:15px;
+    box-shadow:-20px 0 50px rgba(0,0,0,.45);
+  }
+  .sheet::before,.sheet::after{content:"";flex:1 1 0;min-height:0}
+  .gift-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .gift{min-height:98px}
+  .g-emoji{font-size:30px}
+  .g-label{font-size:17px}
+  .bubble{font-size:17.5px}
+}
+
+@media (max-width:599px) and (max-height:720px){
+  .stage{min-height:300px}
+  .gift{min-height:82px}
+  .sheet{padding-top:16px;gap:10px}
+  .g-emoji{font-size:24px}
+}
+
+@media (max-width:359px){
+  .stage-top{padding-left:9px;padding-right:9px}
+  .pill-btn{padding:0 9px;font-size:12.5px}
+  .gift-badge{padding:0 10px;font-size:12.5px}
+  .rt-main{font-size:14px}
+  .g-label{font-size:15px}
+  .sheet{padding-left:10px;padding-right:10px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .fx{display:none}
+  .bf,.bf svg{animation:none !important}
+  .room-bg,.bubble,.happy-fill,.gift,.room-tab,.chan,.listen,.ask,.pill-btn{transition-duration:.01ms !important}
+  .gift.is-pop .g-num,.gift-badge.is-pop,.happy.is-pulse,.happy-lv.is-up,.grade-badge.is-up{animation:none !important}
+  .grade-toast{transition-duration:.01ms !important}
+  .grade-toast::before,.grade-toast::after{animation:none !important}
+  .grade-fill{transition-duration:.01ms !important}
+  .scene,.scn,.prop,.glow,.room-bg,.bugs{transition-duration:.01ms !important}
+  .scene *,.scene .twinkle,.scene .petal,.scene .ff,.scene .ripple,.scene .dewdrop,.scene .ember{animation:none !important}
+}
+</style>
+</head>
+<body class="room-cat">
+<h1 class="sr-only">na9dang 인터랙티브 펫룸 — 눈 창가 치즈 고양이와 새벽 숲 아기 사슴·나비에게 선물 주기</h1>
+
+<!-- inline SVG sprite: folded check blanket icon + sparkles/petal/dew shapes -->
+<svg class="svg-defs" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <clipPath id="blkTop"><rect x="4" y="10" width="31" height="13" rx="5"/></clipPath>
+    <clipPath id="blkBot"><rect x="5" y="21.5" width="29" height="12" rx="4.5"/></clipPath>
+  </defs>
+  <symbol id="ico-blanket" viewBox="0 0 40 40">
+    <ellipse cx="20" cy="35.3" rx="15" ry="2.5" fill="#0a0503" opacity=".3"/>
+    <g clip-path="url(#blkBot)">
+      <rect x="5" y="21.5" width="29" height="12" fill="#f2debc"/>
+      <rect x="5" y="22.8" width="29" height="2.2" fill="#d5864d" opacity=".55"/>
+      <rect x="6.1" y="21.5" width="2.2" height="12" fill="#c46b3e" opacity=".5"/>
+      <rect x="12.8" y="21.5" width="2.2" height="12" fill="#c46b3e" opacity=".5"/>
+      <rect x="19.5" y="21.5" width="2.2" height="12" fill="#c46b3e" opacity=".5"/>
+      <rect x="26.2" y="21.5" width="2.2" height="12" fill="#c46b3e" opacity=".5"/>
+      <rect x="32.9" y="21.5" width="2.2" height="12" fill="#c46b3e" opacity=".5"/>
+      <rect x="5" y="26.4" width="29" height="2.2" fill="#d5864d" opacity=".55"/>
+    </g>
+    <rect x="5" y="21.5" width="29" height="12" rx="4.5" fill="none" stroke="#a5542c" stroke-width="1" opacity=".45"/>
+    <path d="M5.5 23.6h28" stroke="#7a3a1c" stroke-width="1.2" opacity=".35"/>
+    <rect x="4" y="10" width="31" height="13" rx="5" fill="#f9ecd4"/>
+    <g clip-path="url(#blkTop)">
+      <rect x="4" y="11.2" width="31" height="2.4" fill="#d88a50" opacity=".55"/>
+      <rect x="5.2" y="10" width="2.4" height="13" fill="#c46b3e" opacity=".5"/>
+      <rect x="12.2" y="10" width="2.4" height="13" fill="#c46b3e" opacity=".5"/>
+      <rect x="19.2" y="10" width="2.4" height="13" fill="#c46b3e" opacity=".5"/>
+      <rect x="26.2" y="10" width="2.4" height="13" fill="#c46b3e" opacity=".5"/>
+      <rect x="4" y="16.6" width="31" height="2.4" fill="#d88a50" opacity=".55"/>
+      <rect x="4" y="20.4" width="31" height="1.2" fill="#fff6e4" opacity=".65"/>
+    </g>
+    <rect x="4" y="10" width="31" height="13" rx="5" fill="none" stroke="#a5542c" stroke-width=".9" opacity=".55"/>
+    <path d="M4.5 16.4h30" stroke="#a5542c" stroke-width="1.1" opacity=".4"/>
+    <path d="M7 12.1h9" stroke="#fff7e6" stroke-width="2" stroke-linecap="round" opacity=".75"/>
+    <g stroke="#eccb9e" stroke-width="1.6" stroke-linecap="round">
+      <path d="M34 13.4l3-.8M34 17.4l3.2.2M34 21.4l3 .5M34 25.4l3.2.2M34 30l2.8-.4"/>
+    </g>
+    <path d="M20 22.4c-1.2-1.7-4-1.4-4 .8 0 2 3 3.5 4 4.3 1-.8 4-2.3 4-4.3 0-2.2-2.8-2.5-4-.8z" fill="#bf5b36" opacity=".95"/>
+  </symbol>
+  <symbol id="ico-spark" viewBox="0 0 24 24">
+    <path d="M12 1.4c.9 6.1 4.5 9.7 10.6 10.6C16.5 12.9 12.9 16.5 12 22.6 11.1 16.5 7.5 12.9 1.4 12 7.5 11.1 11.1 7.5 12 1.4z" fill="currentColor"/>
+  </symbol>
+  <symbol id="ico-petal" viewBox="0 0 24 24">
+    <path d="M12 2.2c4.6 3 7.4 8.2 5.8 13.2-.9 2.8-3.4 4.4-5.8 5.4-2.4-1-4.9-2.6-5.8-5.4C4.6 10.4 7.4 5.2 12 2.2z" fill="currentColor"/>
+    <path d="M12 6.5c.5 3.2.5 7 0 11" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="ico-drop" viewBox="0 0 24 24">
+    <path d="M12 2C12 2 4.2 11 4.2 15.6a7.8 7.8 0 0 0 15.6 0C19.8 11 12 2 12 2z" fill="currentColor"/>
+    <path d="M8.5 15.4c0 2 1.4 3.4 3.2 3.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+  </symbol>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- ============ 방（room stage） ============ -->
+  <section class="stage" id="stage" aria-label="펫룸 — 화면을 톡 누르면 쓰다듬어요">
+    <img class="room-bg" id="bgCat" src="room-cat.jpg" alt="눈 내리는 창가와 장작불 벽난로가 있는 겨울 오두막, 쿠션 위에 잠든 치즈 고양이" draggable="false">
+    <img class="room-bg" id="bgDeer" src="room-deer.jpg" alt="아침 햇살이 비치는 새벽 숲 계곡" draggable="false">
+    <video class="room-bg" id="bgVideo" autoplay loop muted playsinline webkit-playsinline preload="auto" poster="room-cat.jpg" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="catMilkVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="catBlanketVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="catTreatVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="catFireVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="deerAppleVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="deerFlowerVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="deerDewVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <video class="room-bg react-video" id="deerSparkleVideo" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true" tabindex="-1"></video>
+    <div class="scrim-top" aria-hidden="true"></div>
+    <div class="scrim-bottom" aria-hidden="true"></div>
+    <div class="bugs" aria-hidden="true">
+      <span class="bf bf1"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 11c-1.6-3.8-5-6.4-7.4-5.6-2 .7-2 3.6-.6 5.2C5.2 12 8.4 12.6 12 11zm0 0c1.6-3.8 5-6.4 7.4-5.6 2 .7 2 3.6.6 5.2C18.8 12 15.6 12.6 12 11zm0 0c-2.2 1-4.8 3.4-5 5.6-.1 1.8 1.4 2.6 2.8 1.8 1.6-.9 2.2-4.2 2.2-7.4zm0 0c2.2 1 4.8 3.4 5 5.6.1 1.8-1.4 2.6-2.8 1.8-1.6-.9-2.2-4.2-2.2-7.4z"/></svg></span>
+      <span class="bf bf2"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 11c-1.6-3.8-5-6.4-7.4-5.6-2 .7-2 3.6-.6 5.2C5.2 12 8.4 12.6 12 11zm0 0c1.6-3.8 5-6.4 7.4-5.6 2 .7 2 3.6.6 5.2C18.8 12 15.6 12.6 12 11zm0 0c-2.2 1-4.8 3.4-5 5.6-.1 1.8 1.4 2.6 2.8 1.8 1.6-.9 2.2-4.2 2.2-7.4zm0 0c2.2 1 4.8 3.4 5 5.6.1 1.8-1.4 2.6-2.8 1.8-1.6-.9-2.2-4.2-2.2-7.4z"/></svg></span>
+      <span class="bf bf3"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 11c-1.6-3.8-5-6.4-7.4-5.6-2 .7-2 3.6-.6 5.2C5.2 12 8.4 12.6 12 11zm0 0c1.6-3.8 5-6.4 7.4-5.6 2 .7 2 3.6.6 5.2C18.8 12 15.6 12.6 12 11zm0 0c-2.2 1-4.8 3.4-5 5.6-.1 1.8 1.4 2.6 2.8 1.8 1.6-.9 2.2-4.2 2.2-7.4zm0 0c2.2 1 4.8 3.4 5 5.6.1 1.8-1.4 2.6-2.8 1.8-1.6-.9-2.2-4.2-2.2-7.4z"/></svg></span>
+    </div>
+
+    <div class="stage-top">
+      <div class="room-top">
+        <div class="room-head">
+          <p class="room-title" id="roomTitle"><span class="rt-ico" id="roomTitleIco" aria-hidden="true">🐱</span><b class="rt-name" id="roomTitleName">치즈</b><span id="roomTitleSuffix">의 포근한 방</span></p>
+          <span class="grade-badge" id="gradeBadge" data-tier="1">🏅 Lv.1 초보</span>
+        </div>
+        <div class="grade-line">
+          <div class="grade-track" role="progressbar" aria-label="장기 돌봄 등급 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gradeBar"><div class="grade-fill" id="gradeFill"></div></div>
+          <span class="grade-total">누적 돌봄 ♥ <b id="gradeTotal">0</b></span>
+          <span class="grade-next" id="gradeNext">다음 등급(입문)까지 10번 남음</span>
+        </div>
+      </div>
+      <div class="rooms" role="tablist" aria-label="방 선택">
+        <button type="button" class="room-tab is-on" id="tabCat" role="tab" aria-selected="true" data-room="cat">
+          <span class="rt-emoji" aria-hidden="true">🐱</span>
+          <span class="rt-text"><span class="rt-main" id="tabCatMain">치즈 고양이</span><span class="rt-sub">눈 창가</span></span>
+        </button>
+        <button type="button" class="room-tab" id="tabDeer" role="tab" aria-selected="false" data-room="deer">
+          <span class="rt-emoji" aria-hidden="true">🦌</span>
+          <span class="rt-text"><span class="rt-main" id="tabDeerMain">아기 사슴·나비</span><span class="rt-sub">새벽 숲</span></span>
+        </button>
+      </div>
+
+      <div class="stage-bar">
+        <div class="bar-left">
+          <button type="button" class="pill-btn" id="nightBtn" aria-pressed="false" title="다크 수면 모드 켜기·끄기">
+            <span class="pill-ico" aria-hidden="true">🌙</span><span>수면 모드</span>
+          </button>
+          <button type="button" class="pill-btn sound-btn" id="soundBtn" aria-pressed="true" aria-label="배경 소리 끄기" title="방마다 다른 실제 배경 소리 켜기·끄기">
+            <span class="pill-ico" id="soundIco" aria-hidden="true">🔊</span><span id="soundLabel">소리 끄기</span>
+          </button>
+          <button type="button" class="pill-btn name-btn" id="nameBtn" aria-label="고양이 이름 바꾸기">
+            <span aria-hidden="true" id="nameIco">🐱</span><span>이름 <b id="catName">치즈</b></span><span class="pencil" aria-hidden="true">✏️</span>
+          </button>
+        </div>
+        <div class="gift-badge" id="giftBadge" aria-label="오늘 선물 받은 하트">
+          <span class="gb-label">오늘 선물</span><span class="gb-dot" aria-hidden="true">·</span><span class="gb-heart" aria-hidden="true">♥</span><b id="todayHearts">0</b>
+        </div>
+      </div>
+    </div>
+
+    <p class="bubble" id="bubble" role="status" aria-live="polite"></p>
+    <div class="tap-hint" id="tapHint" aria-hidden="true">화면을 톡 누르면 쓰다듬어요 · 하트 팡팡 ♥</div>
+
+    <div class="happy" id="happyBox">
+      <div class="happy-row">
+        <span class="happy-label">행복도</span>
+        <span class="happy-lv" id="happyLv">Lv.1 낯가리는 아기</span>
+        <span class="happy-val" id="happyVal">0%</span>
+      </div>
+      <div class="happy-track" role="progressbar" aria-label="행복도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="happyBar">
+        <div class="happy-fill" id="happyFill"></div>
+      </div>
+    </div>
+
+    <div class="veil" aria-hidden="true"></div>
+    <div class="glow" aria-hidden="true"></div>
+    <p class="grade-toast" id="gradeToast" role="status" aria-live="polite"></p>
+
+    <!-- 4.5초 아이템 장면 반응 (CSS/SVG 전용, 0원) -->
+    <div class="scene" id="scene" aria-hidden="true">
+      <!-- ===== 치즈 고양이 방 ===== -->
+      <div class="scn" data-scene="cat-milk">
+        <div class="anchor" data-room="cat" data-ax="0.71" data-ay="0.75">
+          <div class="prop">
+            <svg class="milk-bowl" viewBox="0 0 120 92">
+              <g class="steam">
+                <path class="st1" d="M44 36c-5-7 5-11 0-19"/>
+                <path class="st2" d="M60 32c-5-8 5-12 0-22"/>
+                <path class="st3" d="M76 36c-5-7 5-11 0-19"/>
+              </g>
+              <ellipse cx="60" cy="82" rx="46" ry="7.5" fill="#0a0503" opacity=".35"/>
+              <path d="M13 50c2 20 20 32 47 32s45-12 47-32z" fill="#efe2cf"/>
+              <path d="M17 58c5 12 20 20 43 20s38-8 43-20c-6 9-22 15-43 15s-37-6-43-15z" fill="#d9c4aa" opacity=".5"/>
+              <ellipse cx="60" cy="50" rx="47" ry="13.5" fill="#fbf2e2"/>
+              <ellipse cx="60" cy="50" rx="40" ry="9.8" fill="#fffaf0"/>
+              <ellipse cx="60" cy="50" rx="41" ry="10.3" fill="none" stroke="#c9a47b" stroke-width="1.6" opacity=".65"/>
+              <path d="M28 50c5 4 16 6 26 6.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+              <path d="M60 64.5c-2.3-3.2-7.6-2.7-7.6 1.5 0 3.8 5.7 6.6 7.6 8.1 1.9-1.5 7.6-4.3 7.6-8.1 0-4.2-5.3-4.7-7.6-1.5z" fill="#c97a4a" opacity=".8"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="cat-blanket">
+        <div class="anchor" data-room="cat" data-ax="0.42" data-ay="0.71">
+          <div class="prop blanket-prop">
+            <svg class="blanket-drape" viewBox="0 0 300 180">
+              <defs>
+                <clipPath id="drapeClip"><path d="M24 104C26 56 76 24 150 24s124 32 126 80v16c-8 18-30 24-48 16-18 16-44 18-62 6-18 14-44 12-58 0-18 12-44 8-54-6-14 6-22-4-30-16z"/></clipPath>
+              </defs>
+              <ellipse cx="150" cy="168" rx="112" ry="9" fill="#0a0503" opacity=".35"/>
+              <g clip-path="url(#drapeClip)">
+                <rect x="18" y="18" width="264" height="144" fill="#f8e8cb"/>
+                <g fill="#d98a4e" opacity=".58">
+                  <rect x="42" y="18" width="14" height="144"/>
+                  <rect x="96" y="18" width="14" height="144"/>
+                  <rect x="150" y="18" width="14" height="144"/>
+                  <rect x="204" y="18" width="14" height="144"/>
+                  <rect x="258" y="18" width="14" height="144"/>
+                  <rect x="18" y="52" width="264" height="14"/>
+                  <rect x="18" y="104" width="264" height="14"/>
+                </g>
+                <g fill="#c2653a" opacity=".42">
+                  <rect x="70" y="18" width="8" height="144"/>
+                  <rect x="124" y="18" width="8" height="144"/>
+                  <rect x="178" y="18" width="8" height="144"/>
+                  <rect x="232" y="18" width="8" height="144"/>
+                  <rect x="18" y="78" width="264" height="8"/>
+                  <rect x="18" y="130" width="264" height="8"/>
+                </g>
+                <path d="M36 96C42 56 88 34 150 34s108 22 114 62" fill="none" stroke="#fff2dc" stroke-width="18" stroke-linecap="round" opacity=".82"/>
+                <path d="M36 96C42 56 88 34 150 34s108 22 114 62" fill="none" stroke="#c97a45" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 7" opacity=".65"/>
+                <path d="M42 110c6 12 16 20 30 20M258 110c-6 12-16 20-30 20" fill="none" stroke="#fff8ea" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+              </g>
+              <path d="M24 104C26 56 76 24 150 24s124 32 126 80" fill="none" stroke="#fff4dd" stroke-width="4.5" stroke-linecap="round" opacity=".65"/>
+              <path d="M24 104v18c8 14 16 22 30 18M276 104v18c-8 14-16 22-30 18" fill="none" stroke="#a8562c" stroke-width="4" stroke-linecap="round" opacity=".35"/>
+              <g stroke="#f3ddb8" stroke-width="5" stroke-linecap="round">
+                <path d="M88 140l-2 13M110 143l-1 14M132 144l-1 14M154 144l1 14M176 143l2 14M198 140l2 13M220 136l3 12"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="cat-treat">
+        <div class="anchor" data-room="cat" data-ax="0.31" data-ay="0.75">
+          <div class="prop">
+            <svg class="treat-plate" viewBox="0 0 160 110">
+              <ellipse cx="80" cy="102" rx="58" ry="8" fill="#0a0503" opacity=".35"/>
+              <ellipse cx="80" cy="92" rx="60" ry="15" fill="#e6d5bd"/>
+              <ellipse cx="80" cy="87" rx="52" ry="12" fill="#fff6e6"/>
+              <ellipse cx="80" cy="87" rx="52" ry="12" fill="none" stroke="#c9a47b" stroke-width="1.6" opacity=".6"/>
+              <path d="M30 68c4-22 46-32 78-20 10 4 18 10 22 14 8-9 18-17 24-20-4 12-4 32 0 46-10-6-18-14-24-20-8 8-36 16-64 10-18-4-32-8-36-10z" fill="#d08a4f"/>
+              <path d="M34 68c6-14 32-24 62-20 10 2 20 8 26 14-10 8-34 14-58 10-16-3-26-4-30-4z" fill="#e7aa6c" opacity=".8"/>
+              <g stroke="#8b4a25" stroke-width="3.2" stroke-linecap="round" opacity=".75" fill="none">
+                <path d="M56 55l9 24M74 50l9 28M92 50l9 27"/>
+              </g>
+              <circle cx="46" cy="66" r="3.2" fill="#3a2210"/>
+              <circle cx="47" cy="65" r="1" fill="#fff" opacity=".8"/>
+              <path d="M120 46c8-4 16-8 22-12" fill="none" stroke="#f2c48f" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+              <path d="M64 86c8-8 16-10 24-8-6 5-14 8-24 8z" fill="#7cae49" opacity=".9"/>
+            </svg>
+          </div>
+          <svg class="twinkle" style="--sx:-.12;--sy:-.17;--sz:.06;--d:1.25s;--dl:.1s" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <svg class="twinkle" style="--sx:.11;--sy:-.12;--sz:.045;--d:1.5s;--dl:.5s;--tc:#fff3c4" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <svg class="twinkle" style="--sx:.04;--sy:-.2;--sz:.035;--d:1.7s;--dl:.9s" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <svg class="twinkle" style="--sx:-.06;--sy:.02;--sz:.03;--d:1.4s;--dl:.3s;--tc:#ffd6a0" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="cat-fire">
+        <div class="anchor" data-room="cat" data-ax="0.885" data-ay="0.575">
+          <div class="prop fire-prop">
+            <div class="fire-halo"></div>
+            <div class="fire-core"></div>
+            <span class="ember" style="--ox:-.05;--oy:.05;--ex:-.07;--ey:-.36;--d:2.4s;--dl:0s;--es:.015"></span>
+            <span class="ember" style="--ox:-.01;--oy:.06;--ex:-.02;--ey:-.42;--d:2.1s;--dl:.35s;--es:.012"></span>
+            <span class="ember" style="--ox:.04;--oy:.05;--ex:.05;--ey:-.38;--d:2.6s;--dl:.7s;--es:.016"></span>
+            <span class="ember" style="--ox:.07;--oy:.07;--ex:.09;--ey:-.33;--d:2.2s;--dl:.1s;--es:.012"></span>
+            <span class="ember" style="--ox:-.08;--oy:.08;--ex:-.11;--ey:-.3;--d:2.8s;--dl:1.1s;--es:.013"></span>
+            <span class="ember" style="--ox:0;--oy:.08;--ex:.01;--ey:-.45;--d:2.5s;--dl:1.5s;--es:.014"></span>
+            <span class="ember" style="--ox:.05;--oy:.09;--ex:.08;--ey:-.34;--d:2.3s;--dl:.55s;--es:.011"></span>
+            <span class="ember" style="--ox:-.03;--oy:.1;--ex:-.05;--ey:-.4;--d:2.7s;--dl:1.8s;--es:.015"></span>
+            <span class="ember" style="--ox:.03;--oy:.03;--ex:.03;--ey:-.36;--d:2s;--dl:.9s;--es:.011"></span>
+            <span class="ember" style="--ox:-.06;--oy:.03;--ex:-.09;--ey:-.28;--d:2.9s;--dl:.3s;--es:.014"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 아기 사슴·나비 방 ===== -->
+      <div class="scn" data-scene="deer-apple">
+        <div class="anchor" data-room="deer" data-ax="0.335" data-ay="0.675">
+          <div class="prop apple-prop">
+            <span class="apple-halo"></span>
+            <svg class="apple-fruit" viewBox="0 0 80 84">
+              <ellipse cx="40" cy="77" rx="22" ry="4.5" fill="#0a0503" opacity=".35"/>
+              <path d="M40 24c-9-11-28-6-28 13 0 19 17 33 28 38 11-5 28-19 28-38 0-19-19-24-28-13z" fill="#e0463a"/>
+              <path d="M40 24c-6-7-16-6-22 2" fill="none" stroke="#ff9080" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>
+              <path d="M40 24c-2-8-4-13-8-17" fill="none" stroke="#6b4322" stroke-width="3.6" stroke-linecap="round"/>
+              <path d="M42 15c8-8 18-8 22-4-6 7-16 9-22 4z" fill="#7db54d"/>
+              <ellipse cx="26" cy="37" rx="4.5" ry="8" fill="#fff" opacity=".35" transform="rotate(-20 26 37)"/>
+            </svg>
+          </div>
+          <svg class="twinkle" style="--sx:-.14;--sy:-.13;--sz:.055;--d:1.3s;--dl:.1s;--tc:#ffb0a6" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <svg class="twinkle" style="--sx:.13;--sy:-.15;--sz:.045;--d:1.5s;--dl:.55s;--tc:#ffd0c8" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <svg class="twinkle" style="--sx:.1;--sy:.06;--sz:.035;--d:1.7s;--dl:.95s;--tc:#ffb0a6" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="deer-flower">
+        <div class="petals">
+          <svg class="petal" style="--x:4%;--sz:.05;--d:3.7s;--dl:-.4s;--fx:.18;--fy:1.02;--rot:260deg;--pc:#ffc6d8" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:14%;--sz:.035;--d:4.3s;--dl:-2.1s;--fx:.12;--fy:1.08;--rot:220deg;--pc:#ffe1ea" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:24%;--sz:.045;--d:3.4s;--dl:-1.2s;--fx:.2;--fy:.98;--rot:300deg;--pc:#ffb7cd" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:34%;--sz:.03;--d:3.9s;--dl:-3s;--fx:.14;--fy:1.05;--rot:250deg;--pc:#fff0f4" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:44%;--sz:.05;--d:4.1s;--dl:-.8s;--fx:.16;--fy:1;--rot:280deg;--pc:#ffc6d8" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:54%;--sz:.035;--d:3.5s;--dl:-2.5s;--fx:.11;--fy:1.06;--rot:240deg;--pc:#ffd3e0" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:63%;--sz:.045;--d:4.4s;--dl:-1.6s;--fx:.17;--fy:1.03;--rot:320deg;--pc:#ffb7cd" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:72%;--sz:.03;--d:3.6s;--dl:-3.3s;--fx:.1;--fy:1.1;--rot:230deg;--pc:#ffe1ea" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:80%;--sz:.05;--d:4s;--dl:-.2s;--fx:.14;--fy:.98;--rot:270deg;--pc:#ffc6d8" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:88%;--sz:.035;--d:3.8s;--dl:-1.9s;--fx:.09;--fy:1.04;--rot:350deg;--pc:#fff0f4" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:19%;--sz:.04;--d:4.2s;--dl:-.6s;--fx:.13;--fy:1.05;--rot:300deg;--pc:#ffd3e0" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+          <svg class="petal" style="--x:77%;--sz:.04;--d:3.3s;--dl:-2.8s;--fx:.12;--fy:1.02;--rot:255deg;--pc:#ffc6d8" viewBox="0 0 24 24"><use href="#ico-petal"/></svg>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="deer-dew">
+        <div class="anchor" data-room="deer" data-ax="0.52" data-ay="0.695">
+          <div class="prop dew-prop">
+            <span class="ripple" style="--ox:-.1;--oy:.06;--d:2.1s;--dl:0s"></span>
+            <span class="ripple" style="--ox:.06;--oy:.1;--d:2.4s;--dl:.7s"></span>
+            <span class="ripple" style="--ox:0;--oy:.02;--d:2s;--dl:1.2s"></span>
+            <svg class="dewdrop" style="--ox:-.12;--oy:-.02;--sz:.06;--d:1.7s;--dl:.05s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:.1;--oy:-.05;--sz:.05;--d:1.9s;--dl:.4s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:-.02;--oy:-.09;--sz:.042;--d:1.6s;--dl:.75s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:.18;--oy:.02;--sz:.04;--d:2s;--dl:1.1s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:-.19;--oy:.04;--sz:.036;--d:1.8s;--dl:1.35s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:.03;--oy:.05;--sz:.05;--d:1.7s;--dl:.25s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+            <svg class="dewdrop" style="--ox:-.07;--oy:.09;--sz:.034;--d:2.1s;--dl:.9s" viewBox="0 0 24 24"><use href="#ico-drop"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="scn" data-scene="deer-sparkle">
+        <div class="fireflies">
+          <span class="ff" style="--x:-4%;--y:30%;--d:4.2s;--dl:-.1s;--bob:-.09;--sz:.022"></span>
+          <span class="ff" style="--x:2%;--y:48%;--d:3.8s;--dl:-1.2s;--bob:-.06;--sz:.018"></span>
+          <svg class="ff star" style="--x:8%;--y:38%;--d:4.4s;--dl:-.4s;--bob:-.1;--sz:.05" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <span class="ff" style="--x:14%;--y:58%;--d:3.7s;--dl:-2.2s;--bob:-.05;--sz:.02"></span>
+          <span class="ff" style="--x:20%;--y:34%;--d:4.1s;--dl:-1.6s;--bob:-.08;--sz:.024"></span>
+          <span class="ff" style="--x:26%;--y:50%;--d:3.9s;--dl:-.8s;--bob:-.07;--sz:.018"></span>
+          <svg class="ff star" style="--x:30%;--y:42%;--d:4.3s;--dl:-2.6s;--bob:-.09;--sz:.045" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <span class="ff" style="--x:36%;--y:62%;--d:3.5s;--dl:-1.9s;--bob:-.06;--sz:.02"></span>
+          <span class="ff" style="--x:42%;--y:30%;--d:4s;--dl:-3.1s;--bob:-.08;--sz:.022"></span>
+          <span class="ff" style="--x:48%;--y:52%;--d:3.6s;--dl:-.5s;--bob:-.07;--sz:.019"></span>
+          <svg class="ff star" style="--x:54%;--y:40%;--d:4.4s;--dl:-1.4s;--bob:-.1;--sz:.04" viewBox="0 0 24 24"><use href="#ico-spark"/></svg>
+          <span class="ff" style="--x:60%;--y:56%;--d:3.8s;--dl:-2.9s;--bob:-.05;--sz:.022"></span>
+          <span class="ff" style="--x:66%;--y:34%;--d:4.2s;--dl:-.9s;--bob:-.09;--sz:.02"></span>
+          <span class="ff" style="--x:72%;--y:48%;--d:3.9s;--dl:-2.3s;--bob:-.07;--sz:.024"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 선물 · 채널 ============ -->
+  <section class="sheet" aria-label="선물 주기와 채널 바로 가기">
+    <div class="gift-grid" id="giftGrid">
+      <!-- 치즈 고양이 방 -->
+      <button type="button" class="gift" data-room="cat" data-id="milk" data-key="petroom_cat_milk" aria-label="치즈 고양이에게 우유 주기">
+        <span class="g-emoji" aria-hidden="true">🥛</span><span class="g-label">우유</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="cat" data-id="blanket" data-key="petroom_cat_blanket" aria-label="치즈 고양이에게 담요 주기">
+        <span class="g-emoji" aria-hidden="true"><svg viewBox="0 0 40 40" style="display:block;width:1em;height:1em"><use href="#ico-blanket"/></svg></span><span class="g-label">담요</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="cat" data-id="treat" data-key="petroom_cat_treat" aria-label="치즈 고양이에게 간식 주기">
+        <span class="g-emoji" aria-hidden="true">🐟</span><span class="g-label">간식</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="cat" data-id="fire" data-key="petroom_cat_fire" aria-label="치즈 고양이 방에 장작 넣기">
+        <span class="g-emoji" aria-hidden="true">🔥</span><span class="g-label">장작</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <!-- 아기 사슴·나비 방 -->
+      <button type="button" class="gift" data-room="deer" data-id="apple" data-key="petroom_deer_apple" aria-label="아기 사슴에게 사과 주기">
+        <span class="g-emoji" aria-hidden="true">🍎</span><span class="g-label">사과</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="deer" data-id="flower" data-key="petroom_deer_flower" aria-label="아기 사슴·나비에게 꽃 주기">
+        <span class="g-emoji" aria-hidden="true">🌸</span><span class="g-label">꽃</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="deer" data-id="dew" data-key="petroom_deer_dew" aria-label="아기 사슴에게 노란 나비 친구 보여 주기">
+        <span class="g-emoji" aria-hidden="true">🦋</span><span class="g-label">나비</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+      <button type="button" class="gift" data-room="deer" data-id="sparkle" data-key="petroom_deer_sparkle" aria-label="새벽 숲에 반짝이 뿌리기">
+        <span class="g-emoji" aria-hidden="true">✨</span><span class="g-label">반짝</span><span class="g-count"><span class="g-num">0</span></span>
+      </button>
+    </div>
+
+    <div class="links">
+      <div class="links-head">
+        <p class="links-title">na9dang 채널 바로 가기</p>
+        <span class="total">함께 나눈 마음 ♥ <b id="totalHearts">0</b></span>
+      </div>
+
+      <div class="chan-row">
+        <a class="chan" href="https://www.youtube.com/@na9dang" target="_blank" rel="noopener" aria-label="YouTube na9dang 채널 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2c-.2-.9-.9-1.6-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4c-.9.2-1.6.9-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8c.2.9.9 1.6 1.8 1.8 1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4c.9-.2 1.6-.9 1.8-1.8.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15.2V8.8l5.2 3.2L10 15.2z"/></svg>
+          <span class="chan-name">YouTube</span><span class="chan-id">na9dang</span>
+        </a>
+        <a class="chan" href="https://www.instagram.com/na99dang/" target="_blank" rel="noopener" aria-label="Instagram na99dang 계정 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.25" fill="currentColor"/></svg>
+          <span class="chan-name">Instagram</span><span class="chan-id">@na99dang</span>
+        </a>
+        <a class="chan" href="https://www.tiktok.com/@edde80112t" target="_blank" rel="noopener" aria-label="TikTok edde80112t 계정 열기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 3c.4 2.1 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.9a6.2 6.2 0 1 1-6.2-6.2c.3 0 .7 0 1 .1v3.2a3 3 0 1 0 2.2 2.9V3h3z"/></svg>
+          <span class="chan-name">TikTok</span><span class="chan-id">@edde80112t</span>
+        </a>
+      </div>
+
+      <a class="listen" href="https://youtu.be/G9CnmqlK988" target="_blank" rel="noopener" aria-label="YouTube 5편 치즈 고양이 30분 고화질 영상 바로 듣기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="3" y="13" width="4.6" height="7.4" rx="2.2" fill="currentColor"/><rect x="16.4" y="13" width="4.6" height="7.4" rx="2.2" fill="currentColor"/></svg>
+        <span>5편 치즈 고양이 · 30분 고화질 바로 듣기</span>
+      </a>
+
+      <a class="ask" href="prompt:5편 치즈 고양이 이름 투표 결과를 다음 편 기획에 반영해 줘" aria-label="5편 치즈 고양이 이름 투표 결과를 다음 편 기획에 반영해 달라고 요청하기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>5편 고양이 이름 투표 결과를 다음 편 기획에 반영해 주세요</span>
+      </a>
+    </div>
+  </section>
+</div>
+
+<!-- 이름 짓기 대화상자 -->
+<div class="modal" id="nameModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+    <h2 class="modal-title" id="nameTitle">고양이 이름 짓기</h2>
+    <p class="modal-sub" id="nameSub">눈 창가 치즈 고양이에게 불러 줄 이름을 적어 주세요. 이름은 저장돼요.</p>
+    <input id="nameInput" type="text" maxlength="10" placeholder="예: 치즈, 몽이, 단풍이" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="고양이 이름">
+    <div class="modal-btns">
+      <button type="button" class="btn-ghost" id="nameCancel">취소</button>
+      <button type="button" class="btn-fill" id="nameSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="fx" id="fx" aria-hidden="true"></div>
+
+<audio id="bgAudio" loop preload="auto"></audio>
+
+<script>
+(function(){
+  'use strict';
+
+  var $ = function(s){ return document.querySelector(s); };
+  var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var store = {
+    get: function(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } },
+    set: function(k, v){ try{ localStorage.setItem(k, String(v)); }catch(e){} }
+  };
+  var session = {
+    get: function(k, d){ try{ var v = sessionStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } },
+    set: function(k, v){ try{ sessionStorage.setItem(k, String(v)); }catch(e){} }
+  };
+
+  function intVal(v, fallback){
+    var n = parseInt(v, 10);
+    return isNaN(n) ? (fallback || 0) : n;
+  }
+  function clamp(n, lo, hi){ return Math.max(lo, Math.min(hi, n)); }
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+  function dayKeyFor(d){ return 'petroom_day_' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+
+  var CONFIG = {
+    cat: {
+      happyKey: 'petroom_cat_happy',
+      pet: ['그르릉~ 기분 좋아요 ♥', '쓰다듬어 줘서 고마워요 ♥', '냥~ 더 만져 주세요 ♥', '포근포근, 행복해요 ♥'],
+      full: '행복 100%! 오늘 밤은 꿀잠이에요 ♥',
+      enter: '치즈 고양이 방에 왔어요 · 포근한 밤 ♥',
+      gifts: {
+        milk:    ['우유 맛있어요! 고마워요 ♥', '따뜻한 우유 최고예요 ♥', '우유 한 모금에 배불러요 ♥'],
+        blanket: ['담요가 폭신해요! 꿀잠 올 것 같아요 ♥', '고마워요! 따뜻해요 ♥', '담요 속이 정말 포근해요 ♥'],
+        treat:   ['냠냠! 간식 맛있어요 ♥', '고마워요! 행복해요 ♥', '간식 냄새가 좋아요 ♥'],
+        fire:    ['장작이 타닥타닥, 더 따뜻해졌어요 ♥', '불꽃 소리가 좋아요 ♥', '벽난로가 활활 타올라요 ♥']
+      }
+    },
+    deer: {
+      happyKey: 'petroom_deer_happy',
+      pet: ['살며시 쓰다듬어 줘서 고마워요 ♥', '나비가 춤을 춰요 ♥', '포근해요... 고마워요 ♥', '숲 냄새가 좋아요 ♥'],
+      full: '행복 100%! 숲이 반짝여요 ♥',
+      enter: '새벽 숲에 왔어요 · 나비가 반겨요 ♥',
+      gifts: {
+        apple:   ['사과 냠냠! 달콤해요 ♥', '아삭아삭! 고마워요 ♥', '사과 향이 좋아요 ♥'],
+        flower:  ['꽃향기 좋아요! 고마워요 ♥', '예쁜 꽃 고마워요 ♥', '나비가 꽃에 앉았어요 ♥'],
+        dew:     ['노란 나비 친구가 인사해요 ♥', '나비가 얼굴 옆에 살며시 날아와 인사해요 ♥', '나비랑 인사했어요! 행복해요 ♥'],
+        sparkle: ['반짝반짝! 신나요 ♥', '숲이 환해졌어요 ♥', '햇살 속에 반짝여요 ♥']
+      }
+    }
+  };
+
+  /* 친밀도 레벨 배지 (행복도 구간별) */
+  var LEVELS = [
+    { min: 0,   name: 'Lv.1 낯가리는 아기' },
+    { min: 20,  name: 'Lv.2 졸린 친구' },
+    { min: 40,  name: 'Lv.3 골골송 단골' },
+    { min: 60,  name: 'Lv.4 포근한 단짝' },
+    { min: 80,  name: 'Lv.5 마음 연 가족' },
+    { min: 100, name: 'MAX 평생 가족 ♥' }
+  ];
+  function levelIndex(v){
+    var idx = 0;
+    for(var i = 0; i < LEVELS.length; i++){ if(v >= LEVELS[i].min) idx = i; }
+    return idx;
+  }
+
+  /* 장기 돌봄 등급 — 기존 누적 하트(petroom_total_hearts)를 그대로 읽어 계산한다 (초기화 없음!) */
+  var CARE_GRADES = [
+    { min: 0,    name: '초보' },
+    { min: 10,   name: '입문' },
+    { min: 30,   name: '숙련' },
+    { min: 70,   name: '중수' },
+    { min: 150,  name: '고수' },
+    { min: 300,  name: '장인' },
+    { min: 600,  name: '달인' },
+    { min: 1000, name: '명인' },
+    { min: 2000, name: '전설' },
+    { min: 5000, name: '신(神)' }
+  ];
+  function careGradeIndex(total){
+    var idx = 0;
+    for(var i = 0; i < CARE_GRADES.length; i++){ if(total >= CARE_GRADES[i].min) idx = i; }
+    return idx;
+  }
+  function careTier(idx){
+    if(idx >= 7) return 4;
+    if(idx >= 4) return 3;
+    if(idx >= 2) return 2;
+    return 1;
+  }
+  function gradeLabel(idx){ return 'Lv.' + (idx + 1) + ' ' + CARE_GRADES[idx].name; }
+
+  var dayKey = dayKeyFor(new Date());
+  var state = {
+    room: session.get('petroom_room', 'cat') === 'deer' ? 'deer' : 'cat',
+    night: store.get('petroom_night', '0') === '1',
+    soundOn: false,
+    names: {
+      cat: (store.get('petroom_cat_name', '치즈') || '치즈'),
+      deer: (store.get('petroom_deer_name', '아기 사슴') || '아기 사슴')
+    },
+    total: intVal(store.get('petroom_total_hearts', '0'), 0),
+    today: intVal(store.get(dayKey, '0'), 0),
+    happy: {
+      cat: clamp(intVal(store.get('petroom_cat_happy', '10'), 10), 0, 100),
+      deer: clamp(intVal(store.get('petroom_deer_happy', '10'), 10), 0, 100)
+    },
+    counts: {}
+  };
+
+  // elements
+  var app = $('#app');
+  var stage = $('#stage');
+  var bubble = $('#bubble');
+  var tapHint = $('#tapHint');
+  var giftBadge = $('#giftBadge');
+  var todayEl = $('#todayHearts');
+  var totalEl = $('#totalHearts');
+  var happyBox = $('#happyBox');
+  var happyFill = $('#happyFill');
+  var happyVal = $('#happyVal');
+  var happyBar = $('#happyBar');
+  var happyLv = $('#happyLv');
+  var gradeBadge = $('#gradeBadge');
+  var gradeTotal = $('#gradeTotal');
+  var gradeNext = $('#gradeNext');
+  var gradeBar = $('#gradeBar');
+  var gradeFill = $('#gradeFill');
+  var gradeToast = $('#gradeToast');
+  var catNameEl = $('#catName');
+  var nameIco = $('#nameIco');
+  var roomTitleIco = $('#roomTitleIco');
+  var roomTitleName = $('#roomTitleName');
+  var roomTitleSuffix = $('#roomTitleSuffix');
+  var tabCatMain = $('#tabCatMain');
+  var tabDeerMain = $('#tabDeerMain');
+  var nameTitle = $('#nameTitle');
+  var nameSub = $('#nameSub');
+  var nightBtn = $('#nightBtn');
+  var nameBtn = $('#nameBtn');
+  var soundBtn = $('#soundBtn');
+  var soundIco = $('#soundIco');
+  var soundLabel = $('#soundLabel');
+  var bgVideo = $('#bgVideo');
+  var bgAudio = $('#bgAudio');
+  var tabCat = $('#tabCat');
+  var tabDeer = $('#tabDeer');
+  var nameModal = $('#nameModal');
+  var bgCat = $('#bgCat');
+  var bgDeer = $('#bgDeer');
+  var nameInput = $('#nameInput');
+  var fxLayer = $('#fx');
+  var giftBtns = $$('.gift');
+  var scnEls = $$('.scn');
+  var anchorEls = $$('.scn .anchor');
+  var SCENE_MS = 4500;
+  var sceneTimer = 0;
+  var SCENE_CLASSES = ['scene-milk','scene-blanket','scene-treat','scene-fire','scene-apple','scene-flower','scene-dew','scene-sparkle','scene-zoom'];
+  var ROOM_VIEW = {
+    cat:  { iw: 756, ih: 1344, px: 0.5, py: 0.86 },
+    deer: { iw: 756, ih: 1344, px: 0.5, py: 0.68 }
+  };
+  var giftStreak = { room: '', id: '', count: 0 }; /* 같은 선물 연속 횟수 (저장 안 함) */
+  var REDUCE = false;
+  try{ REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+  var bubbleTimer = 0;
+  var popTimer = 0;
+  var badgeTimer = 0;
+
+  // read per-gift counters (never write defaults on load)
+  giftBtns.forEach(function(btn){
+    var key = btn.getAttribute('data-key');
+    var n = intVal(store.get(key, '0'), 0);
+    state.counts[key] = n;
+    var num = btn.querySelector('.g-num');
+    if(num) num.textContent = n;
+  });
+
+  function renderRoom(){
+    var isDeer = state.room === 'deer';
+    document.body.classList.toggle('room-deer', isDeer);
+    document.body.classList.toggle('room-cat', !isDeer);
+    tabCat.classList.toggle('is-on', !isDeer);
+    tabDeer.classList.toggle('is-on', isDeer);
+    tabCat.setAttribute('aria-selected', isDeer ? 'false' : 'true');
+    tabDeer.setAttribute('aria-selected', isDeer ? 'true' : 'false');
+    bgCat.setAttribute('aria-hidden', isDeer ? 'true' : 'false');
+    bgDeer.setAttribute('aria-hidden', isDeer ? 'false' : 'true');
+  }
+
+  function renderNight(){
+    document.body.classList.toggle('night', state.night);
+    nightBtn.setAttribute('aria-pressed', state.night ? 'true' : 'false');
+  }
+
+  function renderHearts(pop){
+    todayEl.textContent = state.today;
+    totalEl.textContent = state.total;
+    if(pop){
+      giftBadge.classList.remove('is-pop');
+      void giftBadge.offsetWidth;
+      giftBadge.classList.add('is-pop');
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(function(){ giftBadge.classList.remove('is-pop'); }, 460);
+    }
+  }
+
+  function renderHappy(pulse){
+    var v = state.happy[state.room];
+    happyFill.style.width = v + '%';
+    happyVal.textContent = v + '%';
+    happyBar.setAttribute('aria-valuenow', String(v));
+    happyBox.classList.toggle('is-full', v >= 100);
+    var li = levelIndex(v);
+    happyLv.textContent = LEVELS[li].name;
+    happyLv.classList.toggle('is-max', li === LEVELS.length - 1);
+    if(pulse){
+      happyBox.classList.remove('is-pulse');
+      void happyBox.offsetWidth;
+      happyBox.classList.add('is-pulse');
+      clearTimeout(popTimer);
+      popTimer = setTimeout(function(){ happyBox.classList.remove('is-pulse'); }, 520);
+    }
+  }
+
+  function renderName(){
+    var room = state.room;
+    var isDeer = room === 'deer';
+    var nm = state.names[room];
+    var catNm = state.names.cat;
+    var deerNm = state.names.deer;
+    /* top title: {이름}의 포근한 방 / {이름}의 새벽 숲 */
+    roomTitleIco.textContent = isDeer ? '🦌' : '🐱';
+    roomTitleName.textContent = nm;
+    roomTitleSuffix.textContent = isDeer ? '의 새벽 숲' : '의 포근한 방';
+    /* room tab labels + name pill follow the saved name at once */
+    tabCatMain.textContent = catNm + ' 고양이';
+    tabDeerMain.textContent = deerNm === '아기 사슴' ? '아기 사슴·나비' : deerNm + '·나비';
+    nameIco.textContent = isDeer ? '🦌' : '🐱';
+    catNameEl.textContent = nm;
+    nameBtn.setAttribute('aria-label', (isDeer ? '아기 사슴' : '고양이') + ' 이름 바꾸기');
+  }
+
+  function renderGrade(pulse){
+    var total = state.total;
+    var idx = careGradeIndex(total);
+    var g = CARE_GRADES[idx];
+    var maxed = idx >= CARE_GRADES.length - 1;
+    gradeBadge.textContent = '🏅 ' + gradeLabel(idx);
+    gradeBadge.setAttribute('data-tier', String(careTier(idx)));
+    gradeTotal.textContent = String(total);
+    var pct = 100;
+    if(maxed){
+      gradeNext.textContent = '최고 등급 달성! 🎉';
+      gradeNext.classList.add('is-max');
+    } else {
+      var next = CARE_GRADES[idx + 1];
+      var remain = Math.max(0, next.min - total);
+      var span = next.min - g.min;
+      pct = clamp((total - g.min) / span * 100, 0, 100);
+      pct = Math.round(pct * 100) / 100;
+      gradeNext.textContent = '다음 등급(' + next.name + ')까지 ' + remain + '번 남음';
+      gradeNext.classList.remove('is-max');
+    }
+    gradeFill.style.width = pct + '%';
+    gradeBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+    if(pulse){
+      gradeBadge.classList.remove('is-up');
+      void gradeBadge.offsetWidth;
+      gradeBadge.classList.add('is-up');
+      setTimeout(function(){ gradeBadge.classList.remove('is-up'); }, 600);
+    }
+  }
+
+  var gradeToastTimer = 0;
+  function showGradeToast(idx){
+    if(!gradeToast) return;
+    gradeToast.textContent = '🎉 ' + gradeLabel(idx) + ' 승급!';
+    gradeToast.classList.remove('is-on');
+    void gradeToast.offsetWidth;
+    gradeToast.classList.add('is-on');
+    clearTimeout(gradeToastTimer);
+    gradeToastTimer = setTimeout(function(){ gradeToast.classList.remove('is-on'); }, 3000);
+    /* small golden sparkles around the toast (skipped when reduced motion) */
+    try{
+      var sr = stage.getBoundingClientRect();
+      var tx = sr.left + sr.width / 2, ty = sr.top + sr.height * 0.38;
+      var gl = ['✦', '✨', '⭐', '✦', '✨'];
+      for(var i = 0; i < gl.length; i++){
+        spawnFx(gl[i], 'emoji', tx + (Math.random() * 140 - 70), ty + (Math.random() * 36 - 18), {
+          size: 14 + Math.random() * 10, dx: (Math.random() * 44 - 22), fy: '-18vh',
+          rot: (Math.random() * 40 - 20), dur: 1300 + Math.random() * 400, delay: i * 60, color: '#ffe08a'
+        });
+      }
+    }catch(e){}
+  }
+
+  function renderAll(){ renderRoom(); renderNight(); renderSound(); renderHearts(false); renderHappy(false); renderGrade(false); renderName(); }
+
+  function pick(list){ return list[Math.floor(Math.random() * list.length)]; }
+
+  function showBubble(text, full){
+    bubble.textContent = text;
+    bubble.classList.toggle('is-full', !!full);
+    bubble.classList.remove('is-on');
+    void bubble.offsetWidth;
+    bubble.classList.add('is-on');
+    stage.classList.add('has-bubble');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(function(){
+      bubble.classList.remove('is-on');
+      stage.classList.remove('has-bubble');
+    }, 2900);
+  }
+
+  function addHearts(n){
+    var nowKey = dayKeyFor(new Date());
+    if(nowKey !== dayKey){ dayKey = nowKey; state.today = 0; }
+    var beforeGrade = careGradeIndex(state.total);
+    state.today += n;
+    state.total += n;
+    store.set(dayKey, state.today);
+    store.set('petroom_total_hearts', state.total);
+    renderHearts(true);
+    var afterGrade = careGradeIndex(state.total);
+    renderGrade(afterGrade > beforeGrade);
+    if(afterGrade > beforeGrade) showGradeToast(afterGrade);
+  }
+
+  function raiseHappy(delta){
+    var room = state.room;
+    var before = state.happy[room];
+    var after = Math.min(100, before + delta);
+    state.happy[room] = after;
+    store.set(CONFIG[room].happyKey, after);
+    renderHappy(true);
+    var levelUp = levelIndex(after) > levelIndex(before);
+    if(levelUp){
+      happyLv.classList.remove('is-up');
+      void happyLv.offsetWidth;
+      happyLv.classList.add('is-up');
+      setTimeout(function(){ happyLv.classList.remove('is-up'); }, 600);
+    }
+    return { before: before, after: after, levelUp: levelUp };
+  }
+
+  /* ---------- floating fx ---------- */
+  function spawnFx(text, kind, x, y, opts){
+    if(REDUCE) return;
+    opts = opts || {};
+    var el = document.createElement('span');
+    el.className = 'fx-item' + (kind === 'heart' ? ' fx-heart' : '');
+    if(opts.html) el.innerHTML = opts.html; else el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.fontSize = (opts.size || 24) + 'px';
+    if(opts.color) el.style.color = opts.color;
+    el.style.setProperty('--bx', (opts.bx || 0) + 'px');
+    el.style.setProperty('--by', (opts.by || 0) + 'px');
+    el.style.setProperty('--dx', (opts.dx || 0) + 'px');
+    el.style.setProperty('--fy', (opts.fy || '-70vh'));
+    el.style.setProperty('--rot', (opts.rot || 0) + 'deg');
+    el.style.setProperty('--dur', (opts.dur || 2000) + 'ms');
+    if(opts.delay) el.style.animationDelay = opts.delay + 'ms';
+    fxLayer.appendChild(el);
+    var life = (opts.dur || 2000) + (opts.delay || 0) + 260;
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, life);
+  }
+
+  var HEART_COLORS = ['#ff9f8a', '#ffbf8a', '#ffd9a6', '#ffb1c1'];
+  var BLANKET_ICO_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><use href="#ico-blanket"/></svg>';
+
+  function giftFx(btn, id){
+    var r = btn.getBoundingClientRect();
+    var appR = app.getBoundingClientRect();
+    var x = clamp(r.left + r.width / 2, appR.left + 26, appR.right - 26);
+    var y = Math.min(window.innerHeight, appR.bottom) - 8;
+    if(id === 'blanket'){
+      spawnFx('', 'ico', x, y, {
+        size: 34, dx: (Math.random() * 46 - 23), dur: 2200, fy: '-72vh', rot: (Math.random() * 16 - 8), html: BLANKET_ICO_SVG
+      });
+    } else {
+      var icoEl = btn.querySelector('.g-emoji');
+      spawnFx(icoEl ? icoEl.textContent : '🎁', 'emoji', x, y, {
+        size: 31, dx: (Math.random() * 46 - 23), dur: 2100, fy: '-72vh', rot: (Math.random() * 16 - 8)
+      });
+    }
+    spawnFx('♥', 'heart', x - 8, y - 6, {
+      size: 20 + Math.random() * 6, color: pick(HEART_COLORS),
+      dx: (Math.random() * 64 - 32), dur: 1900 + Math.random() * 300, fy: '-66vh',
+      rot: (Math.random() * 24 - 12), delay: 110
+    });
+    spawnFx('♥', 'heart', x + 10, y - 12, {
+      size: 16 + Math.random() * 8, color: pick(HEART_COLORS),
+      dx: (Math.random() * 70 - 35), dur: 2000 + Math.random() * 300, fy: '-70vh',
+      rot: (Math.random() * 24 - 12), delay: 230
+    });
+  }
+
+  function petFx(x, y){
+    if(REDUCE) return;
+    for(var i = 0; i < 6; i++){
+      var ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+      var dist = 24 + Math.random() * 44;
+      spawnFx('♥', 'heart', x, y, {
+        size: 14 + Math.random() * 15,
+        color: pick(HEART_COLORS),
+        bx: Math.cos(ang) * dist,
+        by: Math.sin(ang) * dist,
+        dx: (Math.random() * 56 - 28),
+        fy: -(26 + Math.random() * 30) + 'vh',
+        rot: (Math.random() * 44 - 22),
+        dur: 1500 + Math.random() * 700,
+        delay: i * 40
+      });
+    }
+  }
+
+  /* ---------- 4.5s item scene reactions ----------
+     Each prop is anchored to a point on the room photo (image fractions), mapped through
+     object-fit:cover + object-position so it lands beside the cat / fireplace / stream at any size. */
+  function anchorPx(room, ax, ay){
+    var sw = stage.clientWidth, sh = stage.clientHeight;
+    var v = ROOM_VIEW[room] || ROOM_VIEW.cat;
+    var scale = Math.max(sw / v.iw, sh / v.ih);
+    var dw = v.iw * scale, dh = v.ih * scale;
+    return {
+      x: (sw - dw) * v.px + ax * dw,
+      y: (sh - dh) * v.py + ay * dh
+    };
+  }
+
+  function layoutScenes(){
+    var sw = stage.clientWidth, sh = stage.clientHeight;
+    if(!sw || !sh) return;
+    stage.style.setProperty('--sw', sw + 'px');
+    stage.style.setProperty('--sh', sh + 'px');
+    anchorEls.forEach(function(a){
+      var room = a.getAttribute('data-room');
+      var ax = parseFloat(a.getAttribute('data-ax'));
+      var ay = parseFloat(a.getAttribute('data-ay'));
+      if(isNaN(ax) || isNaN(ay)) return;
+      var p = anchorPx(room, ax, ay);
+      a.style.left = p.x + 'px';
+      a.style.top = p.y + 'px';
+      a.setAttribute('data-px', String(p.x));
+      a.setAttribute('data-py', String(p.y));
+    });
+  }
+
+  function clearScene(){
+    clearTimeout(sceneTimer);
+    sceneTimer = 0;
+    stopReaction(); /* also ends any AI reaction clip when leaving the room */
+    SCENE_CLASSES.forEach(function(c){ stage.classList.remove(c); });
+    scnEls.forEach(function(el){ el.classList.remove('is-on'); });
+  }
+
+  function playScene(room, id){
+    var key = room + '-' + id;
+    stopReaction(); /* another gift / scene immediately takes over from an AI reaction clip */
+    var el = null;
+    for(var i = 0; i < scnEls.length; i++){
+      if(scnEls[i].getAttribute('data-scene') === key){ el = scnEls[i]; break; }
+    }
+    if(!el) return;
+    clearTimeout(sceneTimer);
+    SCENE_CLASSES.forEach(function(c){ stage.classList.remove(c); });
+    scnEls.forEach(function(s){ s.classList.remove('is-on'); });
+    layoutScenes();
+    void stage.offsetWidth; /* reflow: retapping the same item replays its reaction from the start */
+    var anchor = el.querySelector('.anchor');
+    var sw = stage.clientWidth || 1, sh = stage.clientHeight || 1;
+    if(anchor){
+      var px = parseFloat(anchor.getAttribute('data-px')) || 0;
+      var py = parseFloat(anchor.getAttribute('data-py')) || 0;
+      stage.style.setProperty('--gx', clamp(px / sw * 100, 0, 100) + '%');
+      stage.style.setProperty('--gy', clamp(py / sh * 100, 0, 100) + '%');
+    } else {
+      stage.style.setProperty('--gx', '50%');
+      stage.style.setProperty('--gy', '48%');
+    }
+    stage.classList.add('scene-' + id);
+    if(id === 'milk') stage.classList.add('scene-zoom');
+    el.classList.add('is-on');
+    sceneTimer = setTimeout(function(){
+      stage.classList.remove('scene-' + id);
+      if(id === 'milk') stage.classList.remove('scene-zoom');
+      el.classList.remove('is-on');
+      sceneTimer = 0;
+    }, SCENE_MS);
+  }
+
+  /* ---------- actions ---------- */
+  function giveGift(btn){
+    var room = btn.getAttribute('data-room');
+    if(room !== state.room) return;
+    var id = btn.getAttribute('data-id');
+    var key = btn.getAttribute('data-key');
+
+    var n = (state.counts[key] || 0) + 1;
+    state.counts[key] = n;
+    store.set(key, n);
+    var num = btn.querySelector('.g-num');
+    if(num) num.textContent = n;
+
+    btn.classList.remove('is-pop');
+    void btn.offsetWidth;
+    btn.classList.add('is-pop');
+    setTimeout(function(){ btn.classList.remove('is-pop'); }, 430);
+
+    /* 같은 선물을 연속 3번째부터는 +1% (다양하게 챙기는 재미) */
+    if(giftStreak.room === room && giftStreak.id === id){
+      giftStreak.count += 1;
+    } else {
+      giftStreak.room = room;
+      giftStreak.id = id;
+      giftStreak.count = 1;
+    }
+    var gain = giftStreak.count >= 3 ? 1 : 2;
+
+    addHearts(1);
+    var h = raiseHappy(gain);
+    var lines = CONFIG[room].gifts[id] || ['고마워요 ♥'];
+    var reachedFull = h.after >= 100 && h.before < 100;
+    var msg = reachedFull ? CONFIG[room].full : (h.levelUp ? '레벨 업! ' + LEVELS[levelIndex(h.after)].name + ' ♥' : pick(lines));
+    showBubble(msg, reachedFull);
+    giftFx(btn, id);
+    if(REACT_FALLBACK[id]) playReaction(id);
+    else playScene(room, id);
+  }
+
+  function pet(x, y){
+    var room = state.room;
+    addHearts(1);
+    var h = raiseHappy(1);
+    var reachedFull = h.after >= 100 && h.before < 100;
+    var msg = reachedFull ? CONFIG[room].full : (h.levelUp ? '레벨 업! ' + LEVELS[levelIndex(h.after)].name + ' ♥' : pick(CONFIG[room].pet));
+    showBubble(msg, reachedFull);
+    petFx(x, y);
+  }
+
+  function switchRoom(room){
+    if(room === state.room) return;
+    state.room = room;
+    session.set('petroom_room', room);
+    clearScene();
+    renderRoom();
+    renderName(); /* top title + tabs follow the room's saved name */
+    setVideoRoom(room);
+    renderHappy(false);
+    if(state.soundOn){ switchAudioTo(room); }
+    else if(!soundUserOff){ enableSound(); }
+    showBubble(enterText(room), false);
+  }
+
+  function enterText(room){
+    var nm = state.names[room];
+    if(room === 'deer') return nm + '의 새벽 숲에 왔어요 · 나비가 반겨요 ♥';
+    return nm + '의 포근한 방에 왔어요 · 포근한 밤 ♥';
+  }
+
+  function toggleNight(){
+    state.night = !state.night;
+    store.set('petroom_night', state.night ? '1' : '0');
+    renderNight();
+  }
+
+  /* ---------- moving loop background + room ambience ----------
+     The mini-app folder only carries css/gif/jpg/js/m4a/mp3/png/svg/ttf/webp/woff,
+     so each short loop sits in its room's .js file as base64 and is turned into
+     a Blob URL for <video> the first time that room is opened. */
+  var ROOM_MEDIA = {
+    cat:  { script: 'video-cat.js',  varName: 'PETROOM_VIDEO_CAT',  poster: 'room-cat.jpg',  audio: 'audio-cat.m4a' },
+    deer: { script: 'video-deer.js', varName: 'PETROOM_VIDEO_DEER', poster: 'room-deer.jpg', audio: 'audio-deer.m4a' }
+  };
+  var SOUND_LEVEL = 0.85;
+  var videoRoom = null;
+  var audioRoom = null;
+  var fadeTimer = 0;
+  var playSeq = 0; /* ignores a late play() result that a newer sound action replaced */
+  var videoBlobUrls = {};
+  var videoLoading = {};
+  var soundUserOff = session.get('petroom_sound_off', '0') === '1';
+  var soundBlocked = false; /* autoplay was refused — the first tap anywhere turns the sound on */
+
+  function tryPlayVideo(){
+    if(!bgVideo || !bgVideo.getAttribute('src')) return;
+    try{
+      bgVideo.muted = true;
+      bgVideo.defaultMuted = true;
+      var p = bgVideo.play();
+      if(p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function setVideoRoom(room){
+    if(!bgVideo || videoRoom === room) return;
+    videoRoom = room;
+    var m = ROOM_MEDIA[room];
+    bgVideo.classList.remove('is-ready');
+    bgVideo.setAttribute('poster', m.poster);
+    try{ bgVideo.pause(); }catch(e){}
+    bgVideo.removeAttribute('src');
+    try{ bgVideo.load(); }catch(e){}
+    loadRoomVideo(room);
+  }
+
+  function loadRoomVideo(room){
+    if(videoBlobUrls[room]){ attachVideoBlob(room); return; }
+    var m = ROOM_MEDIA[room];
+    if(window[m.varName]){ attachVideoBlob(room); return; }
+    if(videoLoading[room]) return;
+    videoLoading[room] = true;
+    var s = document.createElement('script');
+    s.src = m.script;
+    s.async = true;
+    s.onload = function(){
+      videoLoading[room] = false;
+      if(videoRoom === room) attachVideoBlob(room);
+    };
+    s.onerror = function(){
+      videoLoading[room] = false; /* keep the still photo fallback */
+    };
+    document.head.appendChild(s);
+  }
+
+  function attachVideoBlob(room){
+    var m = ROOM_MEDIA[room];
+    try{
+      var url = videoBlobUrls[room];
+      if(!url){
+        var b64 = window[m.varName];
+        if(!b64) return;
+        var bin = atob(b64);
+        var len = bin.length;
+        var bytes = new Uint8Array(len);
+        for(var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        var blob = new Blob([bytes], { type: 'video/mp4' });
+        try{ url = URL.createObjectURL(blob); }
+        catch(e){ url = 'data:video/mp4;base64,' + b64; }
+        videoBlobUrls[room] = url;
+        try{ window[m.varName] = ''; }catch(e){}
+      }
+      bgVideo.setAttribute('src', url);
+      try{ bgVideo.load(); }catch(e){}
+      tryPlayVideo();
+      var preloadOrder = REACT_ORDER_BY_ROOM[room];
+      if(preloadOrder){
+        setTimeout(function(){
+          for(var i = 0; i < preloadOrder.length; i++){
+            (function(t, wait){
+              setTimeout(function(){ if(videoRoom === room) loadReactScript(t); }, wait);
+            })(preloadOrder[i], i * 400);
+          }
+        }, 1400); /* warm all 4 reaction clips of this room so the first tap of each starts at once */
+      }
+    }catch(e){}
+  }
+
+  /* ---------- AI reaction clips (one-shot 8~10 s, zero extra credits) ----------
+     Each video-cat-*.js / video-deer-*.js carries one finished 720x1280 muted mp4 as
+     base64 and turns it into a Blob URL for its own <video> (catMilkVideo … catFireVideo,
+     deerAppleVideo … deerSparkleVideo). Tapping a gift (cat: 우유·담요·간식·장작 / deer:
+     사과·꽃·나비·반짝) plays that clip once over the room loop (bgVideo keeps running
+     underneath); on 'ended' (or the clip's safety timer) it fades out and the loop shows
+     again. The room ambience audio is never touched. If a clip cannot load or play, its
+     original 4.5 s CSS scene is used instead. */
+  var REACT_MEDIA = {
+    milk:    { room: 'cat',  script: 'video-cat-milk.js',     varName: 'PETROOM_VIDEO_CAT_MILK',     videoId: 'catMilkVideo',     safeMs: 10400 },
+    blanket: { room: 'cat',  script: 'video-cat-blanket.js',  varName: 'PETROOM_VIDEO_CAT_BLANKET',  videoId: 'catBlanketVideo',  safeMs: 8400 },
+    treat:   { room: 'cat',  script: 'video-cat-treat.js',    varName: 'PETROOM_VIDEO_CAT_TREAT',    videoId: 'catTreatVideo',    safeMs: 8400 },
+    fire:    { room: 'cat',  script: 'video-cat-fire.js',     varName: 'PETROOM_VIDEO_CAT_FIRE',     videoId: 'catFireVideo',     safeMs: 8400 },
+    apple:   { room: 'deer', script: 'video-deer-apple.js',   varName: 'PETROOM_VIDEO_DEER_APPLE',   videoId: 'deerAppleVideo',   safeMs: 8400 },
+    flower:  { room: 'deer', script: 'video-deer-flower.js',  varName: 'PETROOM_VIDEO_DEER_FLOWER',  videoId: 'deerFlowerVideo',  safeMs: 8400 },
+    dew:     { room: 'deer', script: 'video-deer-dew.js',     varName: 'PETROOM_VIDEO_DEER_DEW',     videoId: 'deerDewVideo',     safeMs: 8400 },
+    sparkle: { room: 'deer', script: 'video-deer-sparkle.js', varName: 'PETROOM_VIDEO_DEER_SPARKLE', videoId: 'deerSparkleVideo', safeMs: 8400 }
+  };
+  var REACT_ORDER = ['milk', 'blanket', 'treat', 'fire', 'apple', 'flower', 'dew', 'sparkle'];
+  var REACT_ORDER_BY_ROOM = { cat: ['milk', 'blanket', 'treat', 'fire'], deer: ['apple', 'flower', 'dew', 'sparkle'] };
+  var REACT_FALLBACK = {
+    milk:    function(){ playScene('cat', 'milk'); },
+    blanket: function(){ playScene('cat', 'blanket'); },
+    treat:   function(){ playScene('cat', 'treat'); },
+    fire:    function(){ playScene('cat', 'fire'); },
+    apple:   function(){ playScene('deer', 'apple'); },
+    flower:  function(){ playScene('deer', 'flower'); },
+    dew:     function(){ playScene('deer', 'dew'); },
+    sparkle: function(){ playScene('deer', 'sparkle'); }
+  };
+  var reactStateMap = {};   /* type -> { scriptState, blobUrl, cbs, waiting, active, timer, hideTimer } */
+  var reactActive = null;   /* type of the clip that is playing or waiting to play */
+
+  function reactFor(type){
+    var st = reactStateMap[type];
+    if(!st){
+      st = reactStateMap[type] = { scriptState: 0, blobUrl: null, cbs: [], waiting: false, active: false, timer: 0, hideTimer: 0 };
+    }
+    return st;
+  }
+  function reactEl(type){
+    var m = REACT_MEDIA[type];
+    return m ? $('#' + m.videoId) : null;
+  }
+  function flushReactCbs(st, ok){
+    var list = st.cbs; st.cbs = [];
+    for(var i = 0; i < list.length; i++){ try{ list[i](ok); }catch(e){} }
+  }
+  function loadReactScript(type, cb){
+    var st = reactFor(type), m = REACT_MEDIA[type];
+    if(!m) return;
+    if(cb) st.cbs.push(cb);
+    if(st.scriptState === 2){ flushReactCbs(st, true); return; }
+    if(st.scriptState === -1){ flushReactCbs(st, false); return; }
+    if(st.scriptState === 1) return;
+    st.scriptState = 1;
+    var s = document.createElement('script');
+    s.src = m.script;
+    s.async = true;
+    s.onload = function(){
+      st.scriptState = window[m.varName] ? 2 : -1;
+      flushReactCbs(st, st.scriptState === 2);
+    };
+    s.onerror = function(){ st.scriptState = -1; flushReactCbs(st, false); };
+    document.head.appendChild(s);
+  }
+  function reactUrl(type){
+    var st = reactFor(type), m = REACT_MEDIA[type];
+    if(st.blobUrl) return st.blobUrl;
+    try{
+      var b64 = window[m.varName];
+      if(!b64) return null;
+      var bin = atob(b64);
+      var len = bin.length;
+      var bytes = new Uint8Array(len);
+      for(var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      var blob = new Blob([bytes], { type: 'video/mp4' });
+      try{ st.blobUrl = URL.createObjectURL(blob); }
+      catch(e){ st.blobUrl = 'data:video/mp4;base64,' + b64; }
+      try{ window[m.varName] = ''; }catch(e){}
+      return st.blobUrl;
+    }catch(e){ return null; }
+  }
+  function armReactTimer(type){
+    var st = reactFor(type), m = REACT_MEDIA[type];
+    clearTimeout(st.timer);
+    st.timer = setTimeout(function(){ st.timer = 0; fadeOutReact(type); }, m.safeMs);
+  }
+  function fadeOutReact(type){
+    var st = reactFor(type), v = reactEl(type);
+    clearTimeout(st.timer); st.timer = 0;
+    if(!v || !st.active) return;
+    st.active = false;
+    if(reactActive === type) reactActive = null;
+    v.classList.remove('is-on');
+    clearTimeout(st.hideTimer);
+    st.hideTimer = setTimeout(function(){
+      st.hideTimer = 0;
+      if(st.active) return;
+      try{ v.pause(); }catch(e){}
+      try{ v.currentTime = 0; }catch(e){}
+    }, 430);
+  }
+  function stopReactOne(type){
+    var st = reactFor(type), v = reactEl(type);
+    clearTimeout(st.timer); st.timer = 0;
+    clearTimeout(st.hideTimer); st.hideTimer = 0;
+    st.waiting = false;
+    if(reactActive === type) reactActive = null;
+    if(!v) return;
+    st.active = false;
+    v.classList.remove('is-on');
+    try{ v.pause(); }catch(e){}
+    try{ v.currentTime = 0; }catch(e){}
+  }
+  function stopReaction(){
+    for(var i = 0; i < REACT_ORDER.length; i++) stopReactOne(REACT_ORDER[i]);
+  }
+  function startReactVideo(type, url, fallbackFn){
+    var st = reactFor(type), v = reactEl(type);
+    if(!v || !url){ if(fallbackFn) fallbackFn(); return; }
+    clearTimeout(st.timer); st.timer = 0;
+    clearTimeout(st.hideTimer); st.hideTimer = 0;
+    try{
+      if(v.getAttribute('src') !== url){
+        v.setAttribute('src', url);
+        try{ v.load(); }catch(e){}
+      }
+      v.muted = true;
+      v.defaultMuted = true;
+      v.loop = false;
+      try{ v.currentTime = 0; }catch(e){}
+    }catch(e){}
+    st.active = true;
+    reactActive = type;
+    v.classList.add('is-on');
+    var p = null;
+    try{ p = v.play(); }catch(e){ p = null; }
+    if(p && p.then){
+      p.then(function(){
+        if(!st.active) return;
+        armReactTimer(type);
+      }).catch(function(){
+        if(!st.active) return;
+        st.active = false;
+        if(reactActive === type) reactActive = null;
+        v.classList.remove('is-on');
+        if(fallbackFn) fallbackFn(); /* fallback: original 4.5 s CSS scene */
+      });
+    } else {
+      armReactTimer(type);
+    }
+  }
+  function playReaction(type){
+    /* drop any CSS scene / timers; the room ambience audio is left running */
+    var m = REACT_MEDIA[type];
+    var fallbackFn = REACT_FALLBACK[type];
+    if(!m){ if(fallbackFn) fallbackFn(); return; }
+    if(m.room !== state.room){ playScene(m.room, type); return; }
+    clearTimeout(sceneTimer); sceneTimer = 0;
+    SCENE_CLASSES.forEach(function(c){ stage.classList.remove(c); });
+    scnEls.forEach(function(el){ el.classList.remove('is-on'); });
+    stopReaction();
+    var st = reactFor(type);
+    if(!reactEl(type)){ if(fallbackFn) fallbackFn(); return; }
+    var url = reactUrl(type);
+    if(url){ startReactVideo(type, url, fallbackFn); return; }
+    if(st.scriptState === -1){ if(fallbackFn) fallbackFn(); return; }
+    st.waiting = true;
+    reactActive = type;
+    loadReactScript(type, function(ok){
+      if(!st.waiting) return;
+      st.waiting = false;
+      if(state.room !== m.room){ if(reactActive === type) reactActive = null; return; }
+      var u = ok ? reactUrl(type) : null;
+      if(u) startReactVideo(type, u, fallbackFn);
+      else { if(reactActive === type) reactActive = null; if(fallbackFn) fallbackFn(); }
+    });
+  }
+  REACT_ORDER.forEach(function(type){
+    var v = reactEl(type);
+    if(!v) return;
+    v.addEventListener('ended', function(){ fadeOutReact(type); });
+    v.addEventListener('error', function(){
+      var st = reactFor(type);
+      if(st.active){ stopReactOne(type); if(REACT_FALLBACK[type]) REACT_FALLBACK[type](); }
+    });
+  });
+
+  if(bgVideo){
+    bgVideo.addEventListener('loadeddata', function(){
+      bgVideo.classList.add('is-ready');
+      tryPlayVideo();
+    });
+    bgVideo.addEventListener('error', function(){
+      bgVideo.classList.remove('is-ready');
+    });
+  }
+
+  function setVolume(v){
+    try{ bgAudio.volume = Math.max(0, Math.min(1, v)); }catch(e){}
+  }
+
+  function fadeVolume(target, ms, done){
+    clearInterval(fadeTimer);
+    fadeTimer = 0;
+    if(ms <= 0){ setVolume(target); if(done) done(); return; }
+    var start = 1;
+    try{ if(!isNaN(bgAudio.volume)) start = bgAudio.volume; }catch(e){}
+    var t0 = Date.now();
+    fadeTimer = setInterval(function(){
+      var k = Math.min(1, (Date.now() - t0) / ms);
+      setVolume(start + (target - start) * k);
+      if(k >= 1){
+        clearInterval(fadeTimer);
+        fadeTimer = 0;
+        if(done) done();
+      }
+    }, 30);
+  }
+
+  function loadAudioRoom(room){
+    if(audioRoom === room) return;
+    audioRoom = room;
+    bgAudio.setAttribute('src', ROOM_MEDIA[room].audio);
+    try{ bgAudio.load(); }catch(e){}
+  }
+
+  function playCurrentAudio(fadeMs){
+    var mySeq = ++playSeq;
+    setVolume(0);
+    var p = null;
+    try{ p = bgAudio.play(); }catch(e){ p = null; }
+    if(p && p.then){
+      p.then(function(){
+        if(mySeq !== playSeq) return;
+        soundBlocked = false;
+        fadeVolume(SOUND_LEVEL, fadeMs || 1200);
+      })
+       .catch(function(){
+         if(mySeq !== playSeq) return;
+         /* not a user gesture (mobile autoplay block) — wait for the next tap */
+         clearInterval(fadeTimer); fadeTimer = 0;
+         state.soundOn = false;
+         if(!soundUserOff) soundBlocked = true;
+         renderSound();
+       });
+    } else {
+      fadeVolume(SOUND_LEVEL, fadeMs || 1200);
+    }
+  }
+
+  function enableSound(room){
+    if(state.soundOn) return;
+    state.soundOn = true;
+    soundBlocked = false;
+    renderSound();
+    loadAudioRoom(room || state.room);
+    playCurrentAudio(1200);
+  }
+
+  function disableSound(){
+    if(!state.soundOn) return;
+    state.soundOn = false;
+    soundBlocked = false;
+    soundUserOff = true;
+    playSeq++; /* a still-pending play() must not fade the volume back up */
+    session.set('petroom_sound_off', '1');
+    renderSound();
+    fadeVolume(0, 320, function(){
+      try{ bgAudio.pause(); }catch(e){}
+    });
+  }
+
+  function switchAudioTo(room){
+    if(audioRoom === room) return;
+    playSeq++; /* drop any pending fade from the room we are leaving */
+    fadeVolume(0, 180, function(){
+      loadAudioRoom(room);
+      playCurrentAudio(900);
+    });
+  }
+
+  function renderSound(){
+    if(state.soundOn){
+      soundBtn.setAttribute('aria-pressed', 'true');
+      soundBtn.setAttribute('aria-label', '배경 소리 끄기');
+      soundIco.textContent = '🔊';
+      soundLabel.textContent = '소리 끄기';
+    } else if(soundBlocked){
+      /* autoplay refused by the phone — invite the first tap anywhere */
+      soundBtn.setAttribute('aria-pressed', 'false');
+      soundBtn.setAttribute('aria-label', '화면을 톡 눌러 배경 소리 켜기');
+      soundIco.textContent = '🔊';
+      soundLabel.textContent = '화면 톡 → 소리 켜짐';
+    } else {
+      soundBtn.setAttribute('aria-pressed', 'false');
+      soundBtn.setAttribute('aria-label', '배경 소리 켜기');
+      soundIco.textContent = '🔇';
+      soundLabel.textContent = '소리 켜기';
+    }
+  }
+
+  /* sound is ON by default: unless the user turned it off in this session,
+     try to start the room ambience right away (fade 0 → 0.85) */
+  function initSound(){
+    if(soundUserOff){
+      state.soundOn = false;
+      soundBlocked = false;
+      renderSound();
+      return;
+    }
+    state.soundOn = true;
+    soundBlocked = false;
+    renderSound();
+    loadAudioRoom(state.room);
+    playCurrentAudio(1200);
+  }
+
+  function toggleSound(){
+    if(state.soundOn){
+      disableSound();
+    } else {
+      soundUserOff = false;
+      session.set('petroom_sound_off', '0');
+      enableSound();
+    }
+  }
+
+  /* if the browser/WebView blocked the automatic start, the first tap anywhere
+     (button, pet tap, room tab …) starts the room ambience with a gentle fade-in */
+  function firstGesture(e){
+    if(e && e.target && e.target.closest && e.target.closest('#soundBtn')) return;
+    tryPlayVideo();
+    if(!state.soundOn && !soundUserOff) enableSound();
+  }
+
+  bgAudio.addEventListener('error', function(){
+    if(state.soundOn || soundBlocked){ state.soundOn = false; soundBlocked = false; renderSound(); }
+  });
+  soundBtn.addEventListener('click', toggleSound);
+  document.addEventListener('pointerdown', firstGesture, true);
+  document.addEventListener('touchend', firstGesture, true);
+  document.addEventListener('click', firstGesture, true);
+
+  /* ---------- name dialog ---------- */
+  var modalOpen = false;
+  function openName(){
+    var isDeer = state.room === 'deer';
+    modalOpen = true;
+    nameInput.value = state.names[state.room];
+    if(nameTitle) nameTitle.textContent = isDeer ? '아기 사슴 이름 짓기' : '고양이 이름 짓기';
+    if(nameSub) nameSub.textContent = isDeer ? '새벽 숲 ' + state.names.deer + '에게 불러 줄 이름을 적어 주세요. 이름은 저장돼요.' : '눈 창가 ' + state.names.cat + ' 고양이에게 불러 줄 이름을 적어 주세요. 이름은 저장돼요.';
+    nameInput.setAttribute('aria-label', isDeer ? '아기 사슴 이름' : '고양이 이름');
+    nameInput.setAttribute('placeholder', isDeer ? '예: 아기 사슴, 노루, 별이' : '예: 유진이, 몽이, 단풍이');
+    nameModal.hidden = false;
+    app.style.overflow = 'hidden';
+    setTimeout(function(){
+      try{ nameInput.focus(); nameInput.select(); }catch(e){}
+    }, 30);
+  }
+  function closeName(){
+    modalOpen = false;
+    nameModal.hidden = true;
+    app.style.overflow = '';
+  }
+  function saveName(){
+    var room = state.room;
+    var v = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 10);
+    if(v){
+      state.names[room] = v;
+      store.set(room === 'deer' ? 'petroom_deer_name' : 'petroom_cat_name', v);
+      renderName(); /* top title + room tab label + name pill update at once */
+      showBubble('"' + v + '" 좋은 이름이에요 ♥', false);
+    }
+    closeName();
+  }
+
+  /* ---------- events ---------- */
+  tabCat.addEventListener('click', function(){ switchRoom('cat'); });
+  tabDeer.addEventListener('click', function(){ switchRoom('deer'); });
+  nightBtn.addEventListener('click', toggleNight);
+  nameBtn.addEventListener('click', openName);
+
+  giftBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){ giveGift(btn); });
+  });
+
+  stage.addEventListener('click', function(e){
+    if(e.target.closest('button, a, input, .stage-top, .veil')) return;
+    pet(e.clientX, e.clientY);
+  });
+
+  $('#nameCancel').addEventListener('click', closeName);
+  $('#nameSave').addEventListener('click', saveName);
+  nameModal.addEventListener('click', function(e){
+    if(e.target === nameModal) closeName();
+  });
+  nameInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){ e.preventDefault(); saveName(); }
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && modalOpen) closeName();
+  });
+
+  // keep the day rollover tidy if the page stays open past midnight
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden){
+      var k = dayKeyFor(new Date());
+      if(k !== dayKey){
+        dayKey = k;
+        state.today = intVal(store.get(dayKey, '0'), 0);
+        renderHearts(false);
+      }
+      tryPlayVideo();
+      if(reactActive){
+        var arV = reactEl(reactActive), arS = reactFor(reactActive);
+        if(arV && arS.active && arV.paused){ try{ var mp = arV.play(); if(mp && mp.catch) mp.catch(function(){}); }catch(e){} }
+      }
+      if(state.soundOn && bgAudio.paused){ playCurrentAudio(500); }
+    }
+  });
+
+  window.addEventListener('resize', function(){ layoutScenes(); });
+
+  layoutScenes();
+  loadAudioRoom(state.room);
+  initSound();
+  renderAll();
+  setVideoRoom(state.room);
+})();
+</script>
+</body>
+</html>
